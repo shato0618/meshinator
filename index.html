@@ -258,7 +258,7 @@ const CH=[
   past:(n,l)=>`${n}はきのうたべたから、${l}はいや〜`,sweet:'あまいのがいい！…でもごはんのあとね',
   dodgeL:['わかんない…','うーん…うーん…'],sens:{harsh:2,rush:1,press:2},bore:1,other:{q:'それもうきいた〜。ほかのないの？',same:'それとおなじようなのばっかり…ほかのないの？',any:'わかんないってば〜。ほかのききかたして〜'},ko:'（泣き出してしまった）',rude:{harsh:'…（泣きそう）',rush:'まって…いまかんがえてる…',press:'えっ…わかんないもん…'},tired:'もうわかんない〜',lost:'うーん、なにがいいかわかんなくなっちゃった',shift:'やっぱり、べつのがいいかも…',waver:'…あ、やっぱりちがうのがいいかも',
   tempt:n=>`${n}！…あ、でもそういうのもいいかも…`,win:'それ！それたべたかったの！',lose:'もうおかしでいい〜'},
- {id:'imo',name:'機嫌の悪い妹',lv:'むずかしい',like:d=>d.h===0,prof:'ダイエット中。食べたいのはいつも「あっさり」',max:4,dodge:.5,streakN:3,tempt:.3,wv:0,hair:'#3b2430',skin:'#f8d5bd',cloth:'#8a5cc2',
+ {id:'imo',name:'機嫌の悪い妹',lv:'むずかしい',like:d=>d.h===0,prof:'ダイエット中。食べたいのはいつも「あっさり」',hideProf:true,taboo:'は？こってりとか…太らせる気？',max:4,dodge:.5,streakN:3,tempt:.3,wv:0,hair:'#3b2430',skin:'#f8d5bd',cloth:'#8a5cc2',
   open:['…別に。なんでもいい','は？なんでもいいって言ってんじゃん','そっちで決めてよ'],
   yes:l=>`…${l}。まぁ、いいんじゃない`,no:l=>`${l}？ないわ`,
   near:'…惜しいけど違う',mid:'ちがう。わかってないね',far:'はぁ？ありえないんだけど',
@@ -429,12 +429,18 @@ function bored(kind){
   if(mood<=0){playing=false;prefix='';render();say(C.lose,'angry');setTimeout(()=>finish(false),700);return true;}
   prefix=(prefix?prefix+'\n':'')+C.other[kind]+`（満足度 −${p}）`;return false;
 }
+function tabooHit(k,vals){
+  if(!C.taboo||k!=='h'||!vals.includes(1))return false;
+  mood=Math.max(0,mood-1);rudeLoss+=1;
+  if(mood<=0){playing=false;prefix='';render();say(C.lose,'angry');setTimeout(()=>finish(false),700);return true;}
+  prefix=(prefix?prefix+'\n':'')+C.taboo+'（満足度 −1）';return false;
+}
 function sameTopic(k){if(k===lastQK)runQ++;else{lastQK=k;runQ=1;}return runQ>=3&&bored('q');}
 function compareAsk(k,vals,text){
   if(lock||mood<=0||!playing)return;
   $('you').textContent='あなた：'+text;
   if(vals.every(v=>asked.has(k+':'+v))){say('それ、さっきも聞いたじゃん');return;}
-  qn++;if(sameTopic(k))return;
+  qn++;if(tabooHit(k,vals)||sameTopic(k))return;
   const o=know[k];const known=o.is!==null||vals.every(v=>o.not.has(v));
   const match=vals.find(v=>target[k]===v);
   let line;
@@ -489,7 +495,7 @@ function askKV(k,v,text){
   $('you').textContent='あなた：'+text;
   const key=k+':'+v;
   if(asked.has(key)){say('それ、さっきも聞いたじゃん');return;}
-  asked.add(key);qn++;if(sameTopic(k))return;
+  asked.add(key);qn++;if(tabooHit(k,[v])||sameTopic(k))return;
   const truth=target[k]===v;
   const known=know[k].is!==null||know[k].not.has(v);
   if(known&&!confirmed.has(k)){confirmed.add(k);fact(k,v,truth);render();say((truth?C.yes(lab(k,v)):C.no(lab(k,v)))+'\n（確認なのでセーフ）',truth?'happy':undefined);return;}
@@ -541,7 +547,7 @@ try{if(localStorage.getItem('nandemo-elems')==='1')$('elemBox').open=true;}catch
 $('elemBox').addEventListener('toggle',()=>{try{localStorage.setItem('nandemo-elems',$('elemBox').open?'1':'0');}catch(e){}});
 $('treatInfo').innerHTML=`<b>ごちそう</b>：お寿司、海鮮丼、焼肉、ピザ、天ぷら、ステーキの6品。「ごちそう」と書いてあるカードは提案して外れると相手がつられてそのごちそうに似た系統の料理に気分が変わることがある。難易度によって変わる確率も変動する。(変更された結果そのごちそうが正解になることはありません)`;
 $('elems').innerHTML=[['料理の種類',['wa','yo','chu']],['料理の形',['men','rice','kona','other']],['メインの具',['meat','fish','none']],['ボリューム',['h1','h0']],['温度',['hot1','hot0']],['辛さ',['sp1','sp0']]].map(([a,vs])=>`<div><b>${a}</b><span>${vs.map(v=>L[v]).join('／')}</span></div>`).join('');
-$('pick').innerHTML=CH.map((c,i)=>`<button data-c="${i}">${face(c,c.id==='imo'?'meh':'happy')}<span><b>${c.name}</b><small>${c.lv}・機嫌 ${c.max}</small><small class="prof">${c.prof}</small></span></button>`).join('');
+$('pick').innerHTML=CH.map((c,i)=>`<button data-c="${i}">${face(c,c.id==='imo'?'meh':'happy')}<span><b>${c.name}</b><small>${c.lv}・機嫌 ${c.max}</small><small class="prof">${c.hideProf?'好みは…ナイショ':c.prof}</small></span></button>`).join('');
 $('pick').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)newGame(CH[+b.dataset.c]);});
 $('rand').addEventListener('click',()=>newGame(pickR(CH)));
 $('askf').addEventListener('submit',e=>{e.preventDefault();askText($('askIn').value);$('askIn').value='';});
