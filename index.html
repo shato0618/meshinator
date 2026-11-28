@@ -53,6 +53,10 @@ h1{font-size:clamp(22px,5vw,30px);line-height:1.05;margin:0;font-weight:900;text
 .elist{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px 16px}
 .elist div{display:flex;gap:8px;align-items:baseline;font-size:14px}
 .elist b{flex:none;width:5.5em;color:var(--sub);font-weight:700}
+.yday{margin:0 0 10px;padding:8px 12px;border-radius:12px;background:var(--bg);font-size:15px}
+.yday b{font-weight:900}
+.yday .tags{display:inline-flex;flex-wrap:wrap;gap:3px;margin-left:6px;vertical-align:middle}
+.yday .tags i{font-style:normal;font-size:12px;padding:0 6px;border-radius:6px;background:var(--panel)}
 .memo{margin-top:14px;background:var(--panel);border-radius:20px;padding:12px 16px}
 .memo h2,.panel h2{font-size:15px;margin:0 0 8px;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -134,6 +138,7 @@ h1{font-size:clamp(22px,5vw,30px);line-height:1.05;margin:0;font-weight:900;text
   <div class="timer" id="timer" hidden><span>気分が変わるまで</span><div class="bar"><i id="tbar"></i></div><span id="tsec"></span></div>
 
   <section class="memo">
+    <div class="yday" id="yday"></div>
     <h2>手がかりメモ</h2>
     <div class="chips" id="memo"></div>
     <div class="old" id="old" hidden></div>
@@ -182,6 +187,7 @@ h1{font-size:clamp(22px,5vw,30px);line-height:1.05;margin:0;font-weight:900;text
       <li>「早く決めて」「はっきりして」のように急かしたり責めたりすると、相手の満足度が下がります</li>
       <li>暴言などの強い言葉を使うと、その場でゲームオーバーです</li>
       <li>同じことばかり聞いたり、似た料理ばかり出したりすると「まだほかにないの？」と満足度が下がります</li>
+      <li>相手は「昨日の晩ごはん」と同じ料理の種類（和・洋・中）や同じ料理の形（麺類・ご飯ものなど）は選びません。好みと合わせてうまく推理すれば、質問なしでも当てられます</li>
       <li>機嫌がなくなる前に当てれば成功。少ない質問・提案で、相手の満足度（残った機嫌）が高いほど高評価です</li>
     </ol>
     <p><b>誰に聞く？</b>（上ほどかんたん）</p>
@@ -232,7 +238,7 @@ const VAGUE=[
  [/お腹|おなか|腹減|はらへ|空いて|すいて|ペコ|食欲/,['h']],
  [/寒|暑|天気|気温|冷え|季節/,['hot']],
  [/疲れ|元気|体調|しんどい|だるい|眠い|仕事/,['h','hot']],
- [/昨日|きのう|最近|この前|前回|お昼|昼ご飯|昼飯|朝/,'past'],
+ [/昨日|きのう|昨晩|ゆうべ|最近|この前|前回|お昼|昼ご飯|昼飯|朝/,'past'],
  [/嫌い|嫌|苦手|食べたくない|ナシ|気分じゃない|やめ/,'dislike'],
  [/甘い|スイーツ|デザート|ケーキ/,'sweet'],
  [/何|なに|なん|どう|どんな|気分|系|感じ|ヒント|おすすめ|オススメ|強いて|好き|食べたい|行きたい|いい|ある|教えて|？|\?/,'any']];
@@ -242,7 +248,7 @@ const RUDE=[
 const STRONG=/死ね|しね(?!ぇ)|殺す|ころす|クソ|くそ|ふざけんな|黙れ|だまれ|うるせ|うるさい|消えろ|きえろ|バカ|馬鹿|ばか(?!り)|アホ|あほ|ボケ|カス|ブス|キモい|きもい|キモ(?!チ)|うざい|ウザい/;
 const confused=['え、どういうこと？','うーん…それって何系の話？','よく分かんないけど…なんでもいいよ'];
 const CH=[
- {id:'dk',name:'男子高校生',lv:'かんたん',like:d=>d.h===1,prof:'食べ盛り。食べたいのはいつも「こってり」',max:6,dodge:.1,streakN:4,tempt:.7,wv:0,hair:'#1d1a1a',skin:'#f3c9a5',cloth:'#1e2a4a',
+ {id:'dk',name:'男子高校生',lv:'かんたん',yday:n=>`昨日？${n}食った！今日は違うのがいいな`,like:d=>d.h===1,prof:'食べ盛り。食べたいのはいつも「こってり」',max:6,dodge:.1,streakN:4,tempt:.7,wv:0,hair:'#1d1a1a',skin:'#f3c9a5',cloth:'#1e2a4a',
   open:['腹減った〜。なんでもいい！','なんでも食えるよ俺','任せる！量あればなんでもいい'],
   yes:l=>`${l}？いいじゃん、アリ！`,no:l=>`${l}はちょっと違うな〜`,
   near:'うわ、惜しい！それに近い',mid:'うーん、ちょい違うかも',far:'それは今日じゃねーな',
@@ -250,7 +256,7 @@ const CH=[
   past:(n,l)=>`${n}は昨日部活帰りに食ったから、${l}はいいや`,sweet:'甘いのは後でコンビニで買うわ',
   dodgeL:['なんでもいいって！腹に入ればいい','んー、考えるのめんどい'],sens:{harsh:2,rush:0,press:1},bore:1,other:{q:'えー、さっきからそればっか。ほかに聞くことねーの？',same:'またそういう系？まだほかにないの？',any:'それ俺に聞く？ほかになんかないの？'},ko:'…は？もういい、帰るわ',rude:{harsh:'…は？なんだよその言い方',rush:'それな！早く食いてー',press:'決めろって言われてもなー'},tired:'早く決めよーぜ、腹減って死ぬ',lost:'あれ、俺なに食いたかったんだっけ',shift:'外れすぎて、別のもん食いたくなってきたわ',
   tempt:n=>`${n}って聞いたら、そっち系もアリになってきた`,win:'それそれ！まさにそれ食いたかった！',lose:'もういいや、コンビニで唐揚げ買ってくる'},
- {id:'kid',name:'優柔不断な子供',lv:'ふつう',like:d=>d.sp===0&&d.m!=='fish',prof:'辛いものとお魚は苦手',max:5,dodge:.35,streakN:3,tempt:.5,wv:.1,hair:'#5a3a26',skin:'#ffdcc4',cloth:'#4bb3e6',
+ {id:'kid',name:'優柔不断な子供',lv:'ふつう',yday:n=>`きのうはね…${n}たべた！`,like:d=>d.sp===0&&d.m!=='fish',prof:'辛いものとお魚は苦手',max:5,dodge:.35,streakN:3,tempt:.5,wv:.1,hair:'#5a3a26',skin:'#ffdcc4',cloth:'#4bb3e6',
   open:['えっとね…なんでもいい！','うーん、わかんない…','そっちがきめて〜'],
   yes:l=>`${l}…すき！…たぶん`,no:l=>`${l}は…やだ…かも`,
   near:'あっ、それちかい！…でもちがう',mid:'うーん、ちがうかも…',far:'それやだ〜',
@@ -258,7 +264,7 @@ const CH=[
   past:(n,l)=>`${n}はきのうたべたから、${l}はいや〜`,sweet:'あまいのがいい！…でもごはんのあとね',
   dodgeL:['わかんない…','うーん…うーん…'],sens:{harsh:2,rush:1,press:2},bore:1,other:{q:'それもうきいた〜。ほかのないの？',same:'それとおなじようなのばっかり…ほかのないの？',any:'わかんないってば〜。ほかのききかたして〜'},ko:'（泣き出してしまった）',rude:{harsh:'…（泣きそう）',rush:'まって…いまかんがえてる…',press:'えっ…わかんないもん…'},tired:'もうわかんない〜',lost:'うーん、なにがいいかわかんなくなっちゃった',shift:'やっぱり、べつのがいいかも…',waver:'…あ、やっぱりちがうのがいいかも',
   tempt:n=>`${n}！…あ、でもそういうのもいいかも…`,win:'それ！それたべたかったの！',lose:'もうおかしでいい〜'},
- {id:'imo',name:'機嫌の悪い妹',lv:'むずかしい',like:d=>d.h===0,prof:'ダイエット中。食べたいのはいつも「あっさり」',hideProf:true,taboo:'は？こってりとか…太らせる気？',max:4,dodge:.5,streakN:3,tempt:.3,wv:0,hair:'#3b2430',skin:'#f8d5bd',cloth:'#8a5cc2',
+ {id:'imo',name:'機嫌の悪い妹',lv:'むずかしい',yday:n=>`昨日は${n}。同じようなのはイヤ`,like:d=>d.h===0,prof:'ダイエット中。食べたいのはいつも「あっさり」',hideProf:true,taboo:'は？こってりとか…太らせる気？',max:4,dodge:.5,streakN:3,tempt:.3,wv:0,hair:'#3b2430',skin:'#f8d5bd',cloth:'#8a5cc2',
   open:['…別に。なんでもいい','は？なんでもいいって言ってんじゃん','そっちで決めてよ'],
   yes:l=>`…${l}。まぁ、いいんじゃない`,no:l=>`${l}？ないわ`,
   near:'…惜しいけど違う',mid:'ちがう。わかってないね',far:'はぁ？ありえないんだけど',
@@ -268,7 +274,7 @@ const CH=[
   tempt:n=>`…${n}とか言われたら、そういう系の気分になってきたじゃん`,win:'…それ。なんで分かったの',lose:'もういい。部屋で適当に食べる'}];
 
 const USE_TIMER=false,TMAX=40;let tLeft=TMAX,playing=false,warned=false,shifts=0,oldMemo=[],lastT=0;
-let lastQK=null,runQ=0,lastProp=null,anyN=0,prefix='',rudeLoss=0,choices=[],qPick=null,qPickAt=-1,qAsk=0,qn=0,streak=0,lock=false,confirmed=new Set();const TREAT=['焼肉','お寿司','ステーキ','ピザ','海鮮丼','天ぷら'];
+let lastQK=null,runQ=0,lastProp=null,anyN=0,prefix='',rudeLoss=0,Y=null,choices=[],qPick=null,qPickAt=-1,qAsk=0,qn=0,streak=0,lock=false,confirmed=new Set();const TREAT=['焼肉','お寿司','ステーキ','ピザ','海鮮丼','天ぷら'];
 let C,target,mood,know,asked,tried,tab='d',filter=true,used=0,bestKey='nandemo-best';
 const $=id=>document.getElementById(id);
 const pickR=a=>a[Math.floor(Math.random()*a.length)];
@@ -332,6 +338,7 @@ const SHORT={h1:'こってり',h0:'あっさり',hot1:'温かい',hot0:'冷た�
 const tagsOf=d=>[L[d.g],L[d.t],L[d.m],SHORT['h'+d.h],SHORT['hot'+d.hot],SHORT['sp'+d.sp]].map(t=>`<i>${t}</i>`).join('');
 function render(){
   {const r=4-qAsk%4;$('qcost').textContent=r===1?'次で機嫌 −1':`あと${r}回で −1`;}
+  $('yday').innerHTML=Y?`昨日の晩ごはん：<b>${Y.n}</b><span class="tags">${tagsOf(Y)}</span>`:'';
   $('hearts').innerHTML=Array.from({length:C.max},(_,i)=>heart(i<mood)).join('');
   $('hearts').setAttribute('aria-label',`相手の機嫌 ${mood}/${C.max}`);
   $('who').textContent=C.name;
@@ -355,16 +362,20 @@ function drawTimer(){
   $('timer').classList.toggle('warn',tLeft<=10);
 }
 function memoTexts(){const a=[];KEYS.forEach(k=>{const o=know[k];if(o.is!==null)a.push(lab(k,o.is));else o.not.forEach(v=>a.push(lab(k,v)+'×'));});return a;}
+const valid=d=>C.like(d)&&d.g!==Y.g&&d.t!==Y.t;
+const seenOK=d=>(C.hideProf||C.like(d))&&d.g!==Y.g&&d.t!==Y.t;
 function dealChoices(){
-  const same=d=>KEYS.every(k=>d[k]===target[k]);
-  const pool=DISHES.filter(d=>d.i!==target.i&&!same(d)).map(d=>d.i);
+  const pool=DISHES.filter(d=>d.i!==target.i&&!seenOK(d)).map(d=>d.i);
   for(let j=pool.length-1;j>0;j--){const r=Math.floor(Math.random()*(j+1));[pool[j],pool[r]]=[pool[r],pool[j]];}
   choices=[target.i,...pool.slice(0,11)];
   for(let j=choices.length-1;j>0;j--){const r=Math.floor(Math.random()*(j+1));[choices[j],choices[r]]=[choices[r],choices[j]];}
 }
+function pickYesterday(){
+  for(let n=0;n<200;n++){Y=pickR(DISHES);const v=DISHES.filter(valid);const bad=DISHES.filter(d=>!seenOK(d));if(v.length>=2&&bad.length>=11)return;}
+}
 function shiftMood(base,line){sfxNext='shift';
   const share=d=>KEYS.filter(k=>d[k]===base[k]).length;
-  const ok=d=>d.i!==target.i&&d.i!==base.i&&C.like(d);
+  const ok=d=>d.i!==target.i&&d.i!==base.i&&valid(d);
   let cand=DISHES.filter(d=>ok(d)&&share(d)>=3);
   if(!cand.length)cand=DISHES.filter(d=>ok(d)&&share(d)>=2);
   if(!cand.length)cand=DISHES.filter(ok);
@@ -383,7 +394,7 @@ function tick(now){
   requestAnimationFrame(tick);
 }
 function newGame(c){
-  C=c;target=pickR(DISHES.filter(C.like));dealChoices();mood=C.max;asked=new Set();tried=new Set();used=0;
+  C=c;pickYesterday();target=pickR(DISHES.filter(valid));dealChoices();mood=C.max;asked=new Set();tried=new Set();used=0;
   tLeft=TMAX;warned=false;shifts=0;qn=0;qAsk=0;rudeLoss=0;prefix='';lastQK=null;runQ=0;lastProp=null;anyN=0;streak=0;lock=false;confirmed=new Set();oldMemo=[];playing=true;$('you').textContent='';
   know={};KEYS.forEach(k=>know[k]={is:null,not:new Set()});
   tab='d';qPick=null;$('start').hidden=true;sfxNext='start';$('end').hidden=true;render();say(pickR(C.open),'happy');
@@ -392,9 +403,10 @@ function askCost(){qAsk++;if(qAsk%4===0)return hurt(1);used++;return false;}
 function hurt(n){mood=Math.max(0,mood-n);used++;setTimeout(()=>sfx('down'),260);if(mood===0){playing=false;render();setTimeout(()=>finish(false),700);return true;}return false;}
 
 function ask(i){const [k,v,t]=QS[i];askKV(k,v,t);}
+let lastText='';
 function askText(raw){
   const t=raw.trim();if(!t||lock||mood<=0||!playing)return;
-  let norm=t.replace(/\s/g,'');
+  let norm=t.replace(/\s/g,'');lastText=norm;
   if(STRONG.test(norm)){sfxNext='none';$('you').textContent='あなた：'+t;playing=false;mood=0;prefix='';render();say(C.ko,'angry');setTimeout(()=>finish(false,true),900);return;}
   let pen=0;const reacts=[];
   for(const [kind,re] of RUDE){if(norm.match(re)){pen=Math.max(pen,C.sens[kind]);if(!reacts.length||C.sens[kind]>0)reacts.push(C.rude[kind]);norm=norm.replace(re,'');}}
@@ -466,6 +478,7 @@ function compareDish(a,b,text){
 }
 function softAsk(kind){
   if(kind==='sweet'){say(C.sweet);return;}
+  if(kind==='past'&&lastText.match(/昨日|きのう|昨晩|ゆうべ/)){say(C.yday(Y.n));return;}
   const unknown=k=>know[k].is===null;
   let line,good=false;
   if(kind==='past'||kind==='dislike'){
@@ -563,7 +576,7 @@ $('again').addEventListener('click',()=>newGame(C));
 $('change').addEventListener('click',()=>{$('end').hidden=true;$('start').hidden=false;});
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(lastResult);$('copy').textContent='コピーしました';}catch(e){$('copy').textContent='コピーできませんでした';}setTimeout(()=>$('copy').textContent='結果をコピー',1500);});
 
-C=CH[0];mood=C.max;asked=new Set();tried=new Set();know={};KEYS.forEach(k=>know[k]={is:null,not:new Set()});target=DISHES[0];dealChoices();
+C=CH[0];mood=C.max;asked=new Set();tried=new Set();know={};KEYS.forEach(k=>know[k]={is:null,not:new Set()});target=DISHES[0];
 render();say(C.open[0],'happy');
 requestAnimationFrame(tick);
 }
