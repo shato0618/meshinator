@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>メシネーター</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 食卓の気まずい間を笑いに変える、軽くて温かいゲーム
+   IDEA: 晩ごはん前の食卓。相手の顔色と吹き出しを読み、メモに手がかりを書き足していく
+   PICTURE: 機嫌で表情が変わる相手の顔と吹き出しが主役。下に献立カード
+   COLOUR and TYPE: サフラン色の地、トマト赤のアクセント、深い青緑で「当たり」。Zen Maru Gothic
+   LAYOUT: 720px幅の1カラム。上に相手、中にメモ、下に操作。スマホでもPCでも同じ順 */
+:root{color-scheme:light dark;--bg:light-dark(#ffd96a,#1c1712);--panel:light-dark(#fffaf0,#2a221a);--ink:light-dark(#2a1d14,#f6ead8);--sub:light-dark(#7a6450,#bfae98);--red:#e8453c;--teal:light-dark(#1f6f78,#5fc3cc);--line:light-dark(#ecdcc0,#3d3226);--dim:light-dark(#efe6d6,#231c15)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip;min-height:100vh}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:16px max(4vw,12px) 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(22px,5vw,30px);line-height:1.05;margin:0;font-weight:900;text-wrap:balance}
+.hearts{display:flex;gap:3px;flex-wrap:wrap}
+.hearts svg{width:20px;height:20px}
+.stage{margin-top:14px;background:var(--panel);border-radius:28px;padding:18px;display:grid;grid-template-columns:clamp(110px,28vw,170px) minmax(0,1fr);gap:16px;align-items:center;box-shadow:0 6px 0 light-dark(#e8b93a,#0f0c09)}
+.face svg{width:100%;height:auto;display:block}
+.who{font-size:13px;color:var(--sub);margin-bottom:4px}
+.bubble{white-space:pre-line;position:relative;background:var(--bg);border-radius:20px;padding:14px 16px;font-size:clamp(17px,3.6vw,21px);font-weight:700;line-height:1.4;min-height:84px;display:flex;align-items:center}
+.bubble::before{content:"";position:absolute;left:-12px;top:50%;margin-top:-10px;border:10px solid transparent;border-right:14px solid var(--bg);border-left:0}
+.bubble.pop{animation:pop .35s ease}
+@keyframes pop{0%{transform:scale(.92)}60%{transform:scale(1.03)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.bubble.pop{animation:none}}
+.timer[hidden]{display:none}
+.timer{margin-top:12px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700}
+.timer .bar{flex:1;height:12px;border-radius:999px;background:var(--panel);overflow:hidden}
+.timer .bar i{display:block;height:100%;background:var(--teal);border-radius:999px;transition:width .25s linear}
+.timer.warn .bar i{background:var(--red)}
+.timer span{white-space:nowrap}
+.chip.o{background:transparent;border:2px dashed var(--line);color:var(--sub)}
+.old{margin-top:8px;font-size:13px;color:var(--sub)}
+.elems summary{font-size:15px;font-weight:700;cursor:pointer;min-height:32px;display:flex;align-items:center;gap:8px;list-style:none}
+.elems summary::-webkit-details-marker{display:none}
+.elems summary::after{content:"";width:8px;height:8px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg);margin-top:-4px}
+.elems[open] summary::after{transform:rotate(225deg);margin-top:4px}
+.elems summary:focus-visible{outline:3px solid var(--teal);outline-offset:2px;border-radius:8px}
+.treat{margin-bottom:10px;padding:10px 12px;border-radius:12px;background:var(--bg);font-size:14px}
+.treat b{color:var(--red)}
+.elist{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px 16px}
+.elist div{display:flex;gap:8px;align-items:baseline;font-size:14px}
+.elist b{flex:none;width:5.5em;color:var(--sub);font-weight:700}
+.memo{margin-top:14px;background:var(--panel);border-radius:20px;padding:12px 16px}
+.memo h2,.panel h2{font-size:15px;margin:0 0 8px;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:14px;padding:4px 10px;border-radius:999px;font-weight:700;white-space:nowrap}
+.chip.y{background:var(--teal);color:light-dark(#fff,#0c1d1f)}
+.chip.n{background:var(--dim);color:var(--sub);text-decoration:line-through}
+.empty{font-size:14px;color:var(--sub)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.tab{min-height:48px;border-radius:16px;font-weight:900;background:light-dark(#ffe9a8,#2a221a);border:2px solid transparent}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.tab small{font-weight:500;opacity:.8}
+.panel{margin-top:10px;background:var(--panel);border-radius:20px;padding:14px}
+.askf{display:flex;gap:8px}
+.askf input{flex:1;min-height:52px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px;padding:0 14px}
+.askf input:focus{outline:3px solid var(--teal);outline-offset:1px}
+.askf button{min-height:52px;padding:0 18px;border-radius:14px;background:var(--teal);color:light-dark(#fff,#0c1d1f);font-weight:900;white-space:nowrap}
+.hint{font-size:13px;color:var(--sub);margin:10px 0 6px}
+.you{font-size:14px;color:var(--sub);margin-bottom:6px;min-height:1.4em}
+.qs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.q{min-height:48px;border-radius:14px;border:2px solid var(--line);font-weight:700;padding:6px 8px}
+.q:hover:not(:disabled){border-color:var(--teal)}
+.q:disabled{opacity:.4;cursor:default}
+.dishes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.dish{min-height:56px;justify-content:flex-start;border-radius:14px;border:2px solid var(--line);text-align:start;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+.dish b{font-size:16px}
+.dish span{font-size:12px;color:var(--sub);line-height:1.45}
+.dish .tags{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}
+.dish .tags i{font-style:normal;font-size:12px;line-height:1.5;padding:0 6px;border-radius:6px;background:light-dark(#fbeccb,#3a2f24);color:var(--ink);white-space:nowrap}
+.dish .gt{color:var(--red);font-weight:700}
+.dish:hover:not(:disabled){border-color:var(--red)}
+.dish i{font-style:normal}
+.dish.out{opacity:.35}
+.dish:disabled{opacity:.25;text-decoration:line-through;cursor:default}
+.opts{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.opts label{font-size:14px;display:flex;align-items:center;gap:6px;min-height:44px}
+.opts input{width:20px;height:20px;accent-color:var(--teal)}
+.cnt{font-size:14px;color:var(--sub)}
+.ov{position:fixed;inset:0;background:light-dark(rgba(42,29,20,.55),rgba(0,0,0,.7));display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+.ov[hidden]{display:none}
+.card{background:var(--panel);border-radius:28px;padding:24px;max-width:480px;width:100%;max-height:92vh;overflow:auto}
+.card h2{font-size:clamp(26px,6vw,34px);line-height:1.1;margin:0 0 8px;font-weight:900;text-wrap:balance}
+.card p{margin:0 0 12px}
+.card ol{padding-left:1.3em;margin:0 0 16px;font-size:15px}
+.pick{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:12px}
+.pick button{border:2px solid var(--line);border-radius:16px;padding:6px 12px;display:flex;align-items:center;gap:12px;text-align:start}
+.pick button span{display:flex;flex-direction:column}
+.pick button b{font-size:17px}
+.pick button small{font-size:13px;color:var(--sub)}
+.pick button svg{width:64px;flex:none;display:block}
+.pick button:hover{border-color:var(--red)}
+.big{display:block;width:100%;min-height:52px;border-radius:16px;background:var(--red);color:#fff;font-weight:900;font-size:18px;margin-top:8px}
+.ghost{display:block;width:100%;min-height:48px;border-radius:16px;border:2px solid var(--line);font-weight:700;margin-top:8px}
+.rank{font-size:clamp(30px,8vw,44px);font-weight:900;color:var(--red);line-height:1.1;margin:4px 0 10px}
+.stats{display:grid;gap:6px;margin:0 0 12px}
+.stats div{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-radius:12px;background:var(--bg)}
+.stats b{font-size:18px;white-space:nowrap}
+.stats div:last-child{background:var(--ink);color:var(--panel)}
+.best{font-size:14px;color:var(--sub)}
+@media(max-width:600px){.stage{padding:14px;gap:12px;border-radius:22px}.bubble{min-height:72px}.dishes{grid-template-columns:repeat(2,minmax(0,1fr))}.qs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>メシネーター</h1>
+    <div class="hearts" id="hearts" aria-label="相手の機嫌"></div>
+  </header>
+
+  <section class="stage">
+    <div class="face" id="face"></div>
+    <div>
+      <div class="who" id="who"></div>
+      <div class="you" id="you"></div>
+      <div class="bubble" id="bubble" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <div class="timer" id="timer" hidden><span>気分が変わるまで</span><div class="bar"><i id="tbar"></i></div><span id="tsec"></span></div>
+
+  <section class="memo">
+    <h2>手がかりメモ</h2>
+    <div class="chips" id="memo"></div>
+    <div class="old" id="old" hidden></div>
+  </section>
+
+  <details class="memo elems" id="elemBox">
+    <summary>料理の要素</summary>
+    <p class="hint" style="margin:8px 0">どの料理も、下の6つの要素の組み合わせでできています。</p>
+    <div class="elist" id="elems"></div>
+  </details>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" id="tabQ" role="tab" aria-selected="true">探りを入れる <small>機嫌 −1</small></button>
+    <button class="tab" id="tabD" role="tab" aria-selected="false">料理を提案 <small>外すと −2</small></button>
+  </div>
+
+  <section class="panel" id="panelQ">
+    <h2>どんな気分か聞いてみる</h2>
+    <form class="askf" id="askf" autocomplete="off">
+      <input id="askIn" maxlength="40" placeholder="例：さっぱりしたもの食べたい？" aria-label="相手への質問">
+      <button type="submit">聞く</button>
+    </form>
+    <p class="hint">和食・中華・麺・ご飯・肉・魚・こってり・あっさり・温かい・冷たい などの言葉に反応します。「お腹すいてる？」「昨日何食べた？」のようなふんわりした質問や、「肉と魚ならどっち？」のような比べる質問もOK。料理名を書くとそのまま提案になります。急かすと満足度が下がり、強い言葉は即ゲームオーバーなので注意。分かったことを一度だけはっきり聞き直すのはセーフ（機嫌が減りません）。迷ったら下から選んでもOK。</p>
+    <div class="qs" id="qs"></div>
+  </section>
+
+  <section class="panel" id="panelD" hidden>
+    <div class="treat" id="treatInfo"></div>
+    <div class="opts">
+      <label><input type="checkbox" id="filter" checked> メモに合わない料理を薄く</label>
+      <span class="cnt" id="cnt"></span>
+    </div>
+    <div class="dishes" id="dishes"></div>
+  </section>
+</div>
+
+<div class="ov" id="start">
+  <div class="card">
+    <h2>今日の晩ごはん、<br>何がいい？</h2>
+    <p>「なんでもいい」と言う相手が、本当は何を食べたいのか当ててください。</p>
+    <ol>
+      <li>「さっぱりしたものがいい？」のように自由に打って探りを入れると、遠回しに答えてくれます（機嫌 −1）</li>
+      <li>料理を提案して外れると、何が違うのかぼやいてくれます（機嫌 −2）</li>
+      <li>料理を続けて外すと（男子高校生は4回、ほかは3回）、相手の気分が変わって食べたいものが入れ替わります</li>
+      <li>「ごちそう」の料理を出すと、相手がつられて似た系統の気分に変わることがあります</li>
+      <li>「早く決めて」「はっきりして」のように急かしたり責めたりすると、相手の満足度が下がります</li>
+      <li>暴言などの強い言葉を使うと、その場でゲームオーバーです</li>
+      <li>同じことばかり聞いたり、似た料理ばかり出したりすると「まだほかにないの？」と満足度が下がります</li>
+      <li>機嫌がなくなる前に当てれば成功。少ない質問・提案で、相手の満足度（残った機嫌）が高いほど高評価です</li>
+    </ol>
+    <p><b>誰に聞く？</b>（上ほどかんたん）</p>
+    <div class="pick" id="pick"></div>
+    <button class="ghost" id="rand">おまかせで選ぶ</button>
+  </div>
+</div>
+
+<div class="ov" id="end" hidden>
+  <div class="card">
+    <h2 id="endTitle"></h2>
+    <p id="endText"></p>
+    <div class="rank" id="endRank"></div>
+    <div class="stats" id="endStats"></div>
+    <p class="best" id="endBest"></p>
+    <button class="big" id="again">もう一回</button>
+    <button class="ghost" id="copy">結果をコピー</button>
+    <button class="ghost" id="change">相手を変える</button>
+  </div>
+</div>
+
+<script>
+{
+const L={wa:'和食',yo:'洋食',chu:'中華',men:'麺類',rice:'ご飯もの',kona:'パン・粉もの',other:'おかず系',meat:'肉',fish:'魚介',none:'肉・魚なし',h1:'こってり',h0:'あっさり',hot1:'温かいもの',hot0:'冷たいもの',sp1:'辛いもの',sp0:'辛くないもの'};
+const BOOL=['h','hot','sp'];const lab=(k,v)=>BOOL.includes(k)?L[k+v]:L[v];
+const KEYS=['g','t','m','h','hot','sp'];
+const raw=[
+['ラーメン','chu','men','none',1,1],['うどん','wa','men','none',0,1],['ざるそば','wa','men','none',0,0],['ミートソースパスタ','yo','men','meat',1,1],
+['冷やし中華','chu','men','none',0,0],['担々麺','chu','men','meat',1,1],['お寿司','wa','rice','fish',0,0],['海鮮丼','wa','rice','fish',0,0],
+['牛丼','wa','rice','meat',1,1],['カツ丼','wa','rice','meat',1,1],['カレーライス','yo','rice','none',1,1],['オムライス','yo','rice','none',0,1],
+['チャーハン','chu','rice','meat',1,1],['天津飯','chu','rice','none',0,1],['焼き魚定食','wa','rice','fish',0,1],['親子丼','wa','rice','meat',0,1],
+['ハンバーグ','yo','other','meat',1,1],['焼肉','wa','other','meat',1,1],['餃子','chu','kona','meat',0,1],['麻婆豆腐','chu','other','meat',0,1],
+['ピザ','yo','kona','meat',1,1],['お好み焼き','wa','kona','meat',1,1],['たこ焼き','wa','kona','fish',0,1],['サンドイッチ','yo','kona','meat',0,0],
+['お鍋','wa','other','meat',0,1],['サラダボウル','yo','other','none',0,0],['とんかつ','wa','other','meat',1,1],['天ぷら','wa','other','fish',0,1],
+['グラタン','yo','other','meat',0,1],['ホットドッグ','yo','kona','meat',0,1],['ステーキ','yo','other','meat',1,1],['お刺身','wa','other','fish',0,0]];
+const DISHES=raw.map(([n,g,t,m,h,hot],i)=>({i,n,g,t,m,h,hot,sp:['担々麺','麻婆豆腐','カレーライス'].includes(n)?1:0,treat:['焼肉','お寿司','ステーキ','ピザ','海鮮丼','天ぷら'].includes(n)}));
+const QS=[['g','wa','和食の気分？'],['g','yo','洋食の気分？'],['g','chu','中華とか？'],['t','men','麺類はどう？'],['t','rice','ご飯ものがいい？'],['t','kona','パンや粉もの？'],['m','meat','お肉食べたい？'],['m','fish','お魚系？'],['h',1,'こってり系？'],['hot',1,'温かいものがいい？'],['sp',1,'辛いものは？']];
+const SYN=[
+ [/和食|和風|日本食|和の/,'g','wa'],[/洋食|洋風|イタリアン|フレンチ|西洋/,'g','yo'],[/中華|中国|町中華|チャイニーズ/,'g','chu'],
+ [/麺|めん|ヌードル|すする/,'t','men'],[/ご飯|ごはん|米|丼|ライス|白飯/,'t','rice'],[/パン|粉もの|粉物|小麦/,'t','kona'],[/おかず|定食のおかず|一品/,'t','other'],
+ [/野菜|ヘルシー|ベジ|肉なし|肉も魚も/,'m','none'],[/肉|ミート|牛|豚|鶏|チキン/,'m','meat'],[/魚|海鮮|シーフード|魚介|刺身系/,'m','fish'],
+ [/あっさり|さっぱり|軽め|軽い|胃に優しい|やさしい/,'h',0],[/がっつり|ガッツリ|こってり|重め|重い|ボリューム|お腹いっぱい|スタミナ/,'h',1],
+ [/辛い|からい|ピリ辛|激辛|スパイシー|ピリッと/,'sp',1],[/冷たい|ひんやり|冷やし|冷えた|さっぱり冷/,'hot',0],[/温かい|あったかい|あたたかい|熱々|アツアツ|ホット|温まる/,'hot',1]];
+const ETH=[[/エスニック|アジア/,'エスニック'],[/韓国|キムチ|ビビンバ|チヂミ|トッポギ/,'韓国料理'],[/タイ料理|タイ風|ガパオ|トムヤム|グリーンカレー/,'タイ料理'],[/ベトナム|フォー|生春巻き|バインミー/,'ベトナム料理'],[/インド|ナンカレー|ビリヤニ|タンドリー/,'インド料理'],[/メキシコ|タコス|ブリトー/,'メキシコ料理']];
+const STEM={h1:'お腹にたまるもの',h0:'軽めのもの',hot1:'体があったまるもの',hot0:'ひんやりしたもの',men:'つるっとすすれるもの',rice:'お米っぽいもの',kona:'パンとか粉ものっぽいもの',other:'ご飯のおかずになりそうなもの',meat:'力がつくもの',fish:'海っぽいもの',none:'お肉とかお魚じゃないもの',wa:'ほっとする味のもの',yo:'ちょっとおしゃれなもの',chu:'町中華にありそうなもの',sp1:'ピリッとするもの',sp0:'辛くないもの'};
+const DODGE=['うーん…なんでもいいんだけどね','それが分かったら苦労しないよ','なんだろうね…'];
+const VAGUE=[
+ [/お腹|おなか|腹減|はらへ|空いて|すいて|ペコ|食欲/,['h']],
+ [/寒|暑|天気|気温|冷え|季節/,['hot']],
+ [/疲れ|元気|体調|しんどい|だるい|眠い|仕事/,['h','hot']],
+ [/昨日|きのう|最近|この前|前回|お昼|昼ご飯|昼飯|朝/,'past'],
+ [/嫌い|嫌|苦手|食べたくない|ナシ|気分じゃない|やめ/,'dislike'],
+ [/甘い|スイーツ|デザート|ケーキ/,'sweet'],
+ [/何|なに|なん|どう|どんな|気分|系|感じ|ヒント|おすすめ|オススメ|強いて|好き|食べたい|行きたい|いい|ある|教えて|？|\?/,'any']];
+const RUDE=[
+ ['rush',/早く|はやく|さっさと|急いで|まだ？|まだなの|いつまで|とっとと/g],
+ ['press',/はっきり|ちゃんと答え|ちゃんと言|決めろ|決めて|答えろ|言えよ|なんでもいいって何|なんでもいいは(なし|ナシ|ダメ|だめ|困)/g]];
+const STRONG=/死ね|しね(?!ぇ)|殺す|ころす|クソ|くそ|ふざけんな|黙れ|だまれ|うるせ|うるさい|消えろ|きえろ|バカ|馬鹿|ばか(?!り)|アホ|あほ|ボケ|カス|ブス|キモい|きもい|キモ(?!チ)|うざい|ウザい/;
+const confused=['え、どういうこと？','うーん…それって何系の話？','よく分かんないけど…なんでもいいよ'];
+const CH=[
+ {id:'dk',name:'男子高校生',lv:'かんたん',max:12,dodge:.1,streakN:4,tempt:.7,wv:0,hair:'#1d1a1a',skin:'#f3c9a5',cloth:'#1e2a4a',
+  open:['腹減った〜。なんでもいい！','なんでも食えるよ俺','任せる！量あればなんでもいい'],
+  yes:l=>`${l}？いいじゃん、アリ！`,no:l=>`${l}はちょっと違うな〜`,
+  near:'うわ、惜しい！それに近い',mid:'うーん、ちょい違うかも',far:'それは今日じゃねーな',
+  soft:p=>`んー、${p}かな！`,pick:l=>`${l}だな、断然`,neither:x=>`${x}もちげーな`,closer:n=>`${n}の方が近いかも`,
+  past:(n,l)=>`${n}は昨日部活帰りに食ったから、${l}はいいや`,sweet:'甘いのは後でコンビニで買うわ',
+  dodgeL:['なんでもいいって！腹に入ればいい','んー、考えるのめんどい'],sens:{harsh:2,rush:0,press:1},bore:1,other:{q:'えー、さっきからそればっか。ほかに聞くことねーの？',same:'またそういう系？まだほかにないの？',any:'それ俺に聞く？ほかになんかないの？'},ko:'…は？もういい、帰るわ',rude:{harsh:'…は？なんだよその言い方',rush:'それな！早く食いてー',press:'決めろって言われてもなー'},tired:'早く決めよーぜ、腹減って死ぬ',lost:'あれ、俺なに食いたかったんだっけ',shift:'外れすぎて、別のもん食いたくなってきたわ',
+  tempt:n=>`${n}って聞いたら、そっち系もアリになってきた`,win:'それそれ！まさにそれ食いたかった！',lose:'もういいや、コンビニで唐揚げ買ってくる'},
+ {id:'kid',name:'優柔不断な子供',lv:'ふつう',max:10,dodge:.35,streakN:3,tempt:.5,wv:.1,hair:'#5a3a26',skin:'#ffdcc4',cloth:'#4bb3e6',
+  open:['えっとね…なんでもいい！','うーん、わかんない…','そっちがきめて〜'],
+  yes:l=>`${l}…すき！…たぶん`,no:l=>`${l}は…やだ…かも`,
+  near:'あっ、それちかい！…でもちがう',mid:'うーん、ちがうかも…',far:'それやだ〜',
+  soft:p=>`えっとね…${p}…かな？`,pick:l=>`んーと…${l}！…たぶん`,neither:x=>`${x}も、やだ`,closer:n=>`${n}のほうが…ちかいかも？`,
+  past:(n,l)=>`${n}はきのうたべたから、${l}はいや〜`,sweet:'あまいのがいい！…でもごはんのあとね',
+  dodgeL:['わかんない…','うーん…うーん…'],sens:{harsh:2,rush:1,press:2},bore:1,other:{q:'それもうきいた〜。ほかのないの？',same:'それとおなじようなのばっかり…ほかのないの？',any:'わかんないってば〜。ほかのききかたして〜'},ko:'（泣き出してしまった）',rude:{harsh:'…（泣きそう）',rush:'まって…いまかんがえてる…',press:'えっ…わかんないもん…'},tired:'もうわかんない〜',lost:'うーん、なにがいいかわかんなくなっちゃった',shift:'やっぱり、べつのがいいかも…',waver:'…あ、やっぱりちがうのがいいかも',
+  tempt:n=>`${n}！…あ、でもそういうのもいいかも…`,win:'それ！それたべたかったの！',lose:'もうおかしでいい〜'},
+ {id:'imo',name:'機嫌の悪い妹',lv:'むずかしい',max:8,dodge:.5,streakN:3,tempt:.3,wv:0,hair:'#3b2430',skin:'#f8d5bd',cloth:'#8a5cc2',
+  open:['…別に。なんでもいい','は？なんでもいいって言ってんじゃん','そっちで決めてよ'],
+  yes:l=>`…${l}。まぁ、いいんじゃない`,no:l=>`${l}？ないわ`,
+  near:'…惜しいけど違う',mid:'ちがう。わかってないね',far:'はぁ？ありえないんだけど',
+  soft:p=>`…${p}。それくらい察してよ`,pick:l=>`…${l}。普通そうでしょ`,neither:x=>`${x}も違う。ちゃんと考えて`,closer:n=>`…${n}の方がまだマシ`,
+  past:(n,l)=>`${n}は昨日食べたし。${l}は無理`,sweet:'甘いのは別腹。今それ聞いてない',
+  dodgeL:['知らない','いちいち聞かないで','それ考えるのがそっちの仕事でしょ'],sens:{harsh:3,rush:2,press:2},bore:2,other:{q:'いや、まだほかにないの？同じことばっか聞かないで',same:'いや、またそれ系？まだほかにないの？',any:'それを聞かれても困るんだけど。ほかにないの？'},ko:'…最低。もう知らない',rude:{harsh:'は？もう最悪',rush:'急かさないで。余計決まらない',press:'そういう言い方されると、言いたくなくなるんだけど'},tired:'もう話しかけないで',lost:'…何が食べたいのか自分でも分かんなくなってきた',shift:'…もう気分変わった',
+  tempt:n=>`…${n}とか言われたら、そういう系の気分になってきたじゃん`,win:'…それ。なんで分かったの',lose:'もういい。部屋で適当に食べる'}];
+
+const USE_TIMER=false,TMAX=40;let tLeft=TMAX,playing=false,warned=false,shifts=0,oldMemo=[],lastT=0;
+let lastQK=null,runQ=0,lastProp=null,anyN=0,prefix='',rudeLoss=0,qn=0,streak=0,lock=false,confirmed=new Set();const TREAT=['焼肉','お寿司','ステーキ','ピザ','海鮮丼','天ぷら'];
+let C,target,mood,know,asked,tried,tab='q',filter=true,used=0,bestKey='nandemo-best';
+const $=id=>document.getElementById(id);
+const pickR=a=>a[Math.floor(Math.random()*a.length)];
+
+function kidFace(c,expr){
+  const ink='#2a1d14';
+  const eye=(x)=>expr==='win'?`<path d="M${x-10} 112q10-11 20 0" stroke="${ink}" stroke-width="5" fill="none" stroke-linecap="round"/>`:`<ellipse cx="${x}" cy="110" rx="9" ry="11" fill="${ink}"/><circle cx="${x+3}" cy="105" r="3.6" fill="#fff"/><circle cx="${x-3}" cy="114" r="1.6" fill="#fff"/>`;
+  const brow=expr==='angry'?`<path d="M60 88l14 5M140 88l-14 5" stroke="${ink}" stroke-width="4" stroke-linecap="round"/>`:expr==='meh'?`<path d="M60 88q7 4 14 2M140 88q-7 4-14 2" stroke="${ink}" stroke-width="4" fill="none" stroke-linecap="round"/>`:`<path d="M60 90q7-6 14-1M140 90q-7-6-14-1" stroke="${ink}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+  const mouth=expr==='win'?'<path d="M89 132q11 18 22 0z" fill="#b3302a"/><path d="M93 137q7 5 14 0" fill="#ff8f80"/>':expr==='happy'?`<path d="M91 134q9 8 18 0" stroke="${ink}" stroke-width="4" fill="none" stroke-linecap="round"/>`:expr==='meh'?`<path d="M93 137q7-3 14 0" stroke="${ink}" stroke-width="4" fill="none" stroke-linecap="round"/>`:`<path d="M92 140q8-8 16 0" stroke="${ink}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+  const cheek=expr==='angry'?'<ellipse cx="146" cy="126" rx="14" ry="11" fill="#ff8f80" opacity=".7"/><ellipse cx="54" cy="126" rx="11" ry="8" fill="#ff8f80" opacity=".5"/>':'<circle cx="54" cy="126" r="11" fill="#ff8f80" opacity=".6"/><circle cx="146" cy="126" r="11" fill="#ff8f80" opacity=".6"/>';
+  const sweat=expr==='meh'?'<path d="M150 96q8 12 0 17q-8-5 0-17z" fill="#8fd0f0"/>':'';
+  return `<svg viewBox="0 0 200 200" role="img" aria-label="${c.name}の表情"><ellipse cx="100" cy="196" rx="56" ry="7" fill="#000" opacity=".12"/>
+<path d="M46 86q-34-8-34 24q16 8 36-6z" fill="${c.hair}"/><path d="M154 86q34-8 34 24q-16 8-36-6z" fill="${c.hair}"/>
+<path d="M60 200q2-36 40-36t40 36z" fill="${c.cloth}"/>
+<path d="M78 166q10 14 22 4q-14-2-22-4zM122 166q-10 14-22 4q14-2 22-4z" fill="#fff"/>
+<ellipse cx="100" cy="104" rx="64" ry="60" fill="${c.skin}"/><ellipse cx="78" cy="74" rx="22" ry="9" fill="#fff" opacity=".28"/>
+<path d="M36 100q-4-62 64-64q68 2 64 64q-6-14-10-26q-10 8-28 8q-8-12-6-20q-14 18-40 18q-8-6-8-16q-14 12-26 36z" fill="${c.hair}"/>
+<path d="M100 38q-4-20 12-22q-10 8-6 22z" fill="${c.hair}"/><circle cx="42" cy="92" r="7" fill="#e8453c"/><circle cx="158" cy="92" r="7" fill="#e8453c"/>
+${brow}${eye(76)}${eye(124)}${cheek}${mouth}${sweat}</svg>`;
+}
+function face(c,expr){
+  if(c.id==='kid')return kidFace(c,expr);
+  const brow=expr==='angry'?'<path d="M62 78l18 6M138 78l-18 6" stroke="#2a1d14" stroke-width="5" stroke-linecap="round"/>':expr==='meh'?'<path d="M62 80h18M120 80h18" stroke="#2a1d14" stroke-width="5" stroke-linecap="round"/>':'<path d="M62 80q9-7 18 0M120 80q9-7 18 0" stroke="#2a1d14" stroke-width="5" fill="none" stroke-linecap="round"/>';
+  const eyes=expr==='win'?'<path d="M64 98q8-9 16 0M120 98q8-9 16 0" stroke="#2a1d14" stroke-width="5" fill="none" stroke-linecap="round"/>':'<circle cx="72" cy="98" r="6" fill="#2a1d14"/><circle cx="128" cy="98" r="6" fill="#2a1d14"/>';
+  const mouth=expr==='win'?'<path d="M80 124q20 22 40 0z" fill="#b3302a"/>':expr==='happy'?'<path d="M84 126q16 12 32 0" stroke="#2a1d14" stroke-width="5" fill="none" stroke-linecap="round"/>':expr==='meh'?'<path d="M86 130h28" stroke="#2a1d14" stroke-width="5" stroke-linecap="round"/>':'<path d="M84 134q16-12 32 0" stroke="#2a1d14" stroke-width="5" fill="none" stroke-linecap="round"/>';
+  const cheek=expr==='angry'?'':'<ellipse cx="58" cy="116" rx="10" ry="6" fill="#ff8f80" opacity=".55"/><ellipse cx="142" cy="116" rx="10" ry="6" fill="#ff8f80" opacity=".55"/>';
+  let back='',front='',extra='';
+  if(c.id==='dk'){back=`<circle cx="43" cy="106" r="11" fill="${c.skin}"/><circle cx="157" cy="106" r="11" fill="${c.skin}"/><path d="M38 100Q34 36 100 30Q166 36 162 100Q160 84 154 76L46 76Q40 84 38 100z" fill="${c.hair}"/>`;front=`<path d="M40 98Q36 42 100 34Q164 40 160 98L155 92Q152 70 138 60Q128 74 98 74Q114 64 116 54Q96 70 62 68Q52 78 45 96z" fill="${c.hair}"/><path d="M66 44L74 22L86 40zM90 36L102 14L112 34zM114 38L132 20L134 44z" fill="${c.hair}"/><path d="M72 46Q96 34 124 42" stroke="#fff" stroke-opacity=".22" stroke-width="5" fill="none" stroke-linecap="round"/>`;extra='<path d="M80 158Q100 166 120 158L122 174Q100 182 78 174z" fill="#121a30"/><path d="M80 158Q100 166 120 158" stroke="#fff" stroke-width="3" fill="none"/><circle cx="100" cy="186" r="4" fill="#e8b93a"/><circle cx="100" cy="199" r="4" fill="#e8b93a"/>';}
+  if(c.id==='kid'){back=`<circle cx="34" cy="84" r="20" fill="${c.hair}"/><circle cx="166" cy="84" r="20" fill="${c.hair}"/>`;front=`<path d="M42 90q4-56 58-56t58 56q-14-10-22-24q-10 14-36 16q-26-2-36-16q-8 14-22 24z" fill="${c.hair}"/>`;}
+  if(c.id==='imo'){back=`<path d="M150 50q46 10 34 86q-6 24-20 30q8-40-14-70z" fill="${c.hair}"/>`;front=`<path d="M42 96q0-60 60-62q56 2 56 54q-40-6-62-34q-20 30-54 42z" fill="${c.hair}"/>`;}
+  return `<svg viewBox="0 0 200 200" role="img" aria-label="${c.name}の表情"><ellipse cx="100" cy="196" rx="70" ry="8" fill="#000" opacity=".12"/>${back}<path d="M40 200q4-44 60-44t60 44z" fill="${c.cloth}"/><rect x="88" y="140" width="24" height="22" rx="8" fill="${c.skin}"/><ellipse cx="100" cy="100" rx="58" ry="60" fill="${c.skin}"/><ellipse cx="82" cy="70" rx="22" ry="10" fill="#fff" opacity=".25"/>${front}${brow}${eyes}${extra}${cheek}${mouth}</svg>`;
+}
+const heart=on=>`<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" fill="${on?'#e8453c':'none'}" stroke="#e8453c" stroke-width="2"/></svg>`;
+
+function say(t,expr){if(prefix){t=prefix+'\n'+t;prefix='';expr='angry';}const b=$('bubble');b.textContent=t;b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');$('face').innerHTML=face(C,expr||moodExpr());}
+function moodExpr(){const r=mood/C.max;return C.id==='imo'?(r>=.85?'meh':'angry'):r>=.7?'happy':r>=.4?'meh':'angry';}
+function fact(k,v,truth){const o=know[k];if(BOOL.includes(k)){o.is=truth?v:1-v;}else if(truth)o.is=v;else o.not.add(v);}
+function fits(d){return KEYS.every(k=>{const o=know[k];if(o.is!==null&&d[k]!==o.is)return false;return !o.not.has(d[k]);});}
+
+const SHORT={h1:'こってり',h0:'あっさり',hot1:'温かい',hot0:'冷たい',sp1:'辛い',sp0:'辛くない'};
+const tagsOf=d=>[L[d.g],L[d.t],L[d.m],SHORT['h'+d.h],SHORT['hot'+d.hot],SHORT['sp'+d.sp]].map(t=>`<i>${t}</i>`).join('');
+function render(){
+  $('hearts').innerHTML=Array.from({length:C.max},(_,i)=>heart(i<mood)).join('');
+  $('hearts').setAttribute('aria-label',`相手の機嫌 ${mood}/${C.max}`);
+  $('who').textContent=C.name;
+  const chips=[];
+  KEYS.forEach(k=>{const o=know[k];if(o.is!==null)chips.push(`<span class="chip y">${lab(k,o.is)}</span>`);if(o.is===null||k==='g'||k==='t'||k==='m')o.not.forEach(v=>{if(o.is===null)chips.push(`<span class="chip n">${lab(k,v)}</span>`);});});
+  $('memo').innerHTML=chips.length?chips.join(''):'<span class="empty">まだ何も分かっていません。探りを入れてみましょう。</span>';
+  $('old').hidden=!oldMemo.length;
+  $('old').innerHTML=oldMemo.length?'さっきまでの気分（もう当てになりません）：<div class="chips">'+oldMemo.map(t=>`<span class="chip o">${t}</span>`).join('')+'</div>':'';
+  drawTimer();
+  $('qs').innerHTML=QS.map(([k,v,t],i)=>`<button class="q" data-q="${i}" ${asked.has(k+':'+v)?'disabled':''}>${t}</button>`).join('');
+  let n=0;
+  $('dishes').innerHTML=DISHES.map(d=>{const ok=fits(d);if(ok&&!tried.has(d.i))n++;return `<button class="dish ${filter&&!ok?'out':''}" data-d="${d.i}" ${tried.has(d.i)?'disabled':''}><b>${d.n}</b>${d.treat?'<span class="gt">ごちそう</span>':''}<span class="tags">${tagsOf(d)}</span></button>`;}).join('');
+  $('cnt').textContent=`候補 あと${n}品`;
+  $('tabQ').setAttribute('aria-selected',tab==='q');$('tabD').setAttribute('aria-selected',tab==='d');
+  $('panelQ').hidden=tab!=='q';$('panelD').hidden=tab!=='d';
+}
+
+function drawTimer(){
+  $('tbar').style.width=(tLeft/TMAX*100)+'%';$('tsec').textContent=Math.ceil(tLeft)+'秒';
+  $('timer').classList.toggle('warn',tLeft<=10);
+}
+function memoTexts(){const a=[];KEYS.forEach(k=>{const o=know[k];if(o.is!==null)a.push(lab(k,o.is));else o.not.forEach(v=>a.push(lab(k,v)+'×'));});return a;}
+function shiftMood(base,line){
+  const share=d=>KEYS.filter(k=>d[k]===base[k]).length;
+  const ok=d=>d.i!==target.i&&d.i!==base.i;
+  let cand=DISHES.filter(d=>ok(d)&&share(d)>=3);
+  if(!cand.length)cand=DISHES.filter(d=>ok(d)&&share(d)>=2);
+  if(!cand.length)cand=DISHES.filter(ok);
+  oldMemo=memoTexts();target=pickR(cand);
+  know={};KEYS.forEach(k=>know[k]={is:null,not:new Set()});asked=new Set();tried=new Set();confirmed=new Set();
+  shifts++;streak=0;render();say(line,'meh');
+}
+function tick(now){
+  const dt=lastT?(now-lastT)/1000:0;lastT=now;
+  if(USE_TIMER&&playing&&!document.hidden){
+    tLeft-=Math.min(dt,.5);
+    if(tLeft<=10&&!warned){warned=true;say(C.hurry);}
+    if(tLeft<=0)shiftMood();
+    drawTimer();
+  }
+  requestAnimationFrame(tick);
+}
+function newGame(c){
+  C=c;target=pickR(DISHES);mood=C.max;asked=new Set();tried=new Set();used=0;
+  tLeft=TMAX;warned=false;shifts=0;qn=0;rudeLoss=0;prefix='';lastQK=null;runQ=0;lastProp=null;anyN=0;streak=0;lock=false;confirmed=new Set();oldMemo=[];playing=true;$('you').textContent='';
+  know={};KEYS.forEach(k=>know[k]={is:null,not:new Set()});
+  tab='q';$('start').hidden=true;$('end').hidden=true;render();say(pickR(C.open),'happy');
+}
+function hurt(n){mood=Math.max(0,mood-n);used++;if(mood===0){playing=false;render();setTimeout(()=>finish(false),700);return true;}return false;}
+
+function ask(i){const [k,v,t]=QS[i];askKV(k,v,t);}
+function askText(raw){
+  const t=raw.trim();if(!t||lock||mood<=0||!playing)return;
+  let norm=t.replace(/\s/g,'');
+  if(STRONG.test(norm)){$('you').textContent='あなた：'+t;playing=false;mood=0;prefix='';render();say(C.ko,'angry');setTimeout(()=>finish(false,true),900);return;}
+  let pen=0;const reacts=[];
+  for(const [kind,re] of RUDE){if(norm.match(re)){pen=Math.max(pen,C.sens[kind]);if(!reacts.length||C.sens[kind]>0)reacts.push(C.rude[kind]);norm=norm.replace(re,'');}}
+  if(reacts.length>1)reacts.splice(0,reacts.length-1);
+  if(pen&&reacts.length)reacts[0]+=`（満足度 −${pen}）`;
+  if(reacts.length){
+    $('you').textContent='あなた：'+t;
+    if(pen){mood=Math.max(0,mood-pen);rudeLoss+=pen;}
+    if(mood<=0){playing=false;render();say(C.lose,'angry');setTimeout(()=>finish(false),700);return;}
+    if(norm.replace(/[？?！!。、…〜ーよねさてっ]/g,'').length<2){render();say(reacts.join('\n'),pen?'angry':'happy');return;}
+    prefix=reacts.join('\n');render();
+  }
+  const ds=DISHES.filter(d=>norm.includes(d.n.replace(/^お/,'')));
+  if(ds.length>=2){compareDish(ds[0],ds[1],t);return;}
+  if(ds.length){$('you').textContent='あなた：'+t;propose(ds[0].i);return;}
+  const eth=ETH.find(([re])=>re.test(norm));
+  if(eth){$('you').textContent='あなた：'+t;say(C.no(eth[1])+'\n（今日は和・洋・中のどれかみたい）');return;}
+  let hits=SYN.filter(([re])=>re.test(norm));
+  if(hits.some(h=>h[1]==='m'&&h[2]==='none'))hits=hits.filter(h=>!(h[1]==='m'&&h[2]!=='none'));
+  for(const k of KEYS){const vals=[...new Set(hits.filter(h=>h[1]===k).map(h=>h[2]))];if(vals.length>=2){compareAsk(k,vals,t);return;}}
+  if(hits.length){askKV(hits[0][1],hits[0][2],t);return;}
+  $('you').textContent='あなた：'+t;
+  const vg=VAGUE.find(([re])=>re.test(norm));
+  if(!vg){say(pickR(confused));return;}
+  softAsk(vg[1]);
+  prefix='';
+}
+function bored(kind){
+  const p=C.bore;mood=Math.max(0,mood-p);rudeLoss+=p;
+  if(mood<=0){playing=false;prefix='';render();say(C.lose,'angry');setTimeout(()=>finish(false),700);return true;}
+  prefix=(prefix?prefix+'\n':'')+C.other[kind]+`（満足度 −${p}）`;return false;
+}
+function sameTopic(k){if(k===lastQK)runQ++;else{lastQK=k;runQ=1;}return runQ>=3&&bored('q');}
+function compareAsk(k,vals,text){
+  if(lock||mood<=0||!playing)return;
+  $('you').textContent='あなた：'+text;
+  if(vals.every(v=>asked.has(k+':'+v))){say('それ、さっきも聞いたじゃん');return;}
+  qn++;if(sameTopic(k))return;
+  const o=know[k];const known=o.is!==null||vals.every(v=>o.not.has(v));
+  const match=vals.find(v=>target[k]===v);
+  let line;
+  if(match!==undefined){fact(k,match,true);line=C.pick(lab(k,match));}
+  else{vals.forEach(v=>fact(k,v,false));line=C.neither(vals.map(v=>lab(k,v)).join('も'));}
+  vals.forEach(v=>asked.add(k+':'+v));
+  if(known&&!confirmed.has(k)){confirmed.add(k);render();say(line+'\n（確認なのでセーフ）',match!==undefined?'happy':undefined);return;}
+  const dead=hurt(1);render();
+  say(dead?C.lose:line,dead?'angry':match!==undefined?'happy':undefined);
+}
+function compareDish(a,b,text){
+  if(lock||mood<=0||!playing)return;
+  $('you').textContent='あなた：'+text;
+  const hitD=[a,b].find(d=>d.i===target.i);
+  if(hitD){propose(hitD.i);return;}
+  qn++;
+  const share=d=>KEYS.filter(k=>d[k]===target[k]).length;
+  const sa=share(a),sb=share(b);
+  const line=sa===sb?C.neither(a.n+'も'+b.n):C.closer((sa>sb?a:b).n)+'。でも、それそのものじゃないかも';
+  tried.add(a.i);tried.add(b.i);
+  const dead=hurt(1);render();
+  say(dead?C.lose:line,dead?'angry':undefined);
+}
+function softAsk(kind){
+  if(kind==='sweet'){say(C.sweet);return;}
+  const unknown=k=>know[k].is===null;
+  let line,good=false;
+  if(kind==='past'||kind==='dislike'){
+    const ks=KEYS.filter(unknown);
+    const opts=[];
+    DISHES.forEach(d=>ks.forEach(k=>{if(d[k]!==target[k]&&!know[k].not.has(d[k]))opts.push([d,k]);}));
+    if(!opts.length){say('もう分かってるでしょ？');return;}
+    const [d,k]=pickR(opts);fact(k,d[k],false);
+    line=kind==='past'?C.past(d.n,lab(k,d[k])):C.no(lab(k,d[k]));
+  }else{
+    const pool=(Array.isArray(kind)?kind:KEYS).filter(unknown);
+    if(!pool.length){say(kind==='any'?'もう分かってるでしょ？':'うーん、それはもう言ったじゃん');return;}
+    if(kind==='any'){anyN++;if(anyN>=3&&bored('any'))return;}
+    if(kind==='any'&&Math.random()<C.dodge)line=pickR(C.dodgeL||DODGE);
+    else{const k=pickR(pool),v=target[k];fact(k,v,true);line=C.soft(STEM[BOOL.includes(k)?k+v:v]);good=true;}
+  }
+  qn++;const dead=hurt(1);render();
+  say(dead?C.lose:(mood<=3&&Math.random()<.35?C.tired+'\n':'')+line,dead?'angry':good?'happy':undefined);
+  if(!dead)waver();
+}
+function waver(){
+  if(!C.wv||used<3||mood<=0||!playing||Math.random()>=C.wv)return;
+  lock=true;setTimeout(()=>{lock=false;if(mood>0&&playing)shiftMood(target,C.waver);},1300);
+}
+function askKV(k,v,text){
+  if(lock||mood<=0||!playing)return;
+  $('you').textContent='あなた：'+text;
+  const key=k+':'+v;
+  if(asked.has(key)){say('それ、さっきも聞いたじゃん');return;}
+  asked.add(key);qn++;if(sameTopic(k))return;
+  const truth=target[k]===v;
+  const known=know[k].is!==null||know[k].not.has(v);
+  if(known&&!confirmed.has(k)){confirmed.add(k);fact(k,v,truth);render();say((truth?C.yes(lab(k,v)):C.no(lab(k,v)))+'\n（確認なのでセーフ）',truth?'happy':undefined);return;}
+  fact(k,v,truth);
+  const l=lab(k,v);const dead=hurt(1);render();
+  say(dead?C.lose:(mood<=3&&Math.random()<.35?C.tired+'\n':'')+(truth?C.yes(l):C.no(l)),dead?'angry':truth?'happy':undefined);
+  if(!dead)waver();
+}
+function propose(i){
+  if(lock||tried.has(i)||mood<=0||!playing)return;const d=DISHES[i];qn++;
+  if(d.i===target.i){used++;playing=false;render();say(C.win,'win');setTimeout(()=>finish(true),900);return;}
+  tried.add(i);
+  const prev=lastProp;lastProp=d;lastQK=null;
+  if(prev&&prev.g===d.g&&prev.t===d.t&&bored('same'))return;
+  const diff=KEYS.filter(k=>d[k]!==target[k]);
+  const dead=hurt(2);
+  if(dead){say(C.lose,'angry');return;}
+  let line;
+  if(diff.length===0)line=C.near;
+  else{const k=pickR(diff);fact(k,d[k],false);const l=lab(k,d[k]);line=(diff.length<=1?C.near:diff.length===2?C.mid:C.far)+'。'+C.no(l);}
+  streak++;
+  if(d.treat&&Math.random()<C.tempt){render();say(line,'angry');lock=true;setTimeout(()=>{lock=false;if(mood>0&&playing)shiftMood(d,C.tempt(d.n));},1300);return;}
+  if(streak>=C.streakN){render();say(line,'angry');lock=true;setTimeout(()=>{lock=false;if(mood>0&&playing)shiftMood(target,C.shift);},1300);return;}
+  if(streak===C.streakN-1)line+='\n'+C.lost;
+  render();say(line,'angry');setTimeout(()=>{if(mood>0)$('face').innerHTML=face(C,moodExpr());},1200);
+}
+function grade(win){
+  const sat=win?Math.round(mood/C.max*100):0;
+  const qs=Math.max(0,Math.min(100,100-(qn-3)*10));
+  const total=win?Math.round(sat*.6+qs*.4):0;
+  const rank=!win?'コンビニ行き':total>=90?'以心伝心':total>=75?'よき理解者':total>=55?'なかなかの理解者':'ギリギリセーフ';
+  return {sat,qs,total,rank};
+}
+let lastResult='';
+function finish(win,ko){
+  const g=grade(win);let best=0;
+  try{best=+(localStorage.getItem(bestKey+'pt-'+C.id)||0);if(g.total>best)localStorage.setItem(bestKey+'pt-'+C.id,g.total);}catch(e){}
+  $('endTitle').textContent=win?`正解は「${target.n}」！`:`正解は「${target.n}」でした`;
+  $('endText').textContent=win?(shifts?`途中で気分が${shifts}回変わりました。`:''):ko?`強い言葉を使ってしまい、${C.name}を怒らせてしまいました。`:`${C.name}の機嫌がなくなってしまいました。`;
+  $('endRank').textContent=ko?'ケンカ別れ':g.rank;
+  $('endStats').innerHTML=[['質問・提案の回数',qn+'回'],['相手の満足度',g.sat+'%'],...(rudeLoss?[['言い方・聞き方で下がった満足度','−'+rudeLoss]]:[]),['総合',g.total+'点']].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
+  $('endBest').textContent=g.total>best?`${C.name}の自己ベスト更新！`:best?`${C.name}の自己ベスト：${best}点`:'';
+  lastResult=`メシネーター\n${C.name}（${C.lv}）の食べたいもの：${target.n}\n判定：${ko?'ケンカ別れ':g.rank}（${g.total}点）\n質問・提案 ${qn}回／満足度 ${g.sat}%`+(rudeLoss?`（言い方・聞き方で −${rudeLoss}）`:'')+(shifts?`\n気分が変わった回数：${shifts}回`:'');
+  $('end').hidden=false;
+}
+
+
+try{if(localStorage.getItem('nandemo-elems')==='1')$('elemBox').open=true;}catch(e){}
+$('elemBox').addEventListener('toggle',()=>{try{localStorage.setItem('nandemo-elems',$('elemBox').open?'1':'0');}catch(e){}});
+$('treatInfo').innerHTML=`<b>ごちそう</b>：お寿司、海鮮丼、焼肉、ピザ、天ぷら、ステーキの6品。「ごちそう」と書いてあるカードは提案して外れると相手がつられてそのごちそうに似た系統の料理に気分が変わることがある。難易度によって変わる確率も変動する。(変更された結果そのごちそうが正解になることはありません)`;
+$('elems').innerHTML=[['料理の種類',['wa','yo','chu']],['料理の形',['men','rice','kona','other']],['メインの具',['meat','fish','none']],['ボリューム',['h1','h0']],['温度',['hot1','hot0']],['辛さ',['sp1','sp0']]].map(([a,vs])=>`<div><b>${a}</b><span>${vs.map(v=>L[v]).join('／')}</span></div>`).join('');
+$('pick').innerHTML=CH.map((c,i)=>`<button data-c="${i}">${face(c,c.id==='imo'?'meh':'happy')}<span><b>${c.name}</b><small>${c.lv}・機嫌 ${c.max}</small></span></button>`).join('');
+$('pick').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)newGame(CH[+b.dataset.c]);});
+$('rand').addEventListener('click',()=>newGame(pickR(CH)));
+$('askf').addEventListener('submit',e=>{e.preventDefault();askText($('askIn').value);$('askIn').value='';});
+$('qs').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b)ask(+b.dataset.q);});
+$('dishes').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b)propose(+b.dataset.d);});
+$('tabQ').addEventListener('click',()=>{tab='q';render();});
+$('tabD').addEventListener('click',()=>{tab='d';render();});
+$('filter').addEventListener('change',e=>{filter=e.target.checked;render();});
+$('again').addEventListener('click',()=>newGame(C));
+$('change').addEventListener('click',()=>{$('end').hidden=true;$('start').hidden=false;});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(lastResult);$('copy').textContent='コピーしました';}catch(e){$('copy').textContent='コピーできませんでした';}setTimeout(()=>$('copy').textContent='結果をコピー',1500);});
+
+C=CH[0];mood=C.max;asked=new Set();tried=new Set();know={};KEYS.forEach(k=>know[k]={is:null,not:new Set()});target=DISHES[0];
+render();say(C.open[0],'happy');
+requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
