@@ -359,7 +359,7 @@ function dealChoices(){
   const same=d=>KEYS.every(k=>d[k]===target[k]);
   const pool=DISHES.filter(d=>d.i!==target.i&&!same(d)).map(d=>d.i);
   for(let j=pool.length-1;j>0;j--){const r=Math.floor(Math.random()*(j+1));[pool[j],pool[r]]=[pool[r],pool[j]];}
-  choices=[target.i,...pool.slice(0,7)];
+  choices=[target.i,...pool.slice(0,11)];
   for(let j=choices.length-1;j>0;j--){const r=Math.floor(Math.random()*(j+1));[choices[j],choices[r]]=[choices[r],choices[j]];}
 }
 function shiftMood(base,line){sfxNext='shift';
