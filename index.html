@@ -267,7 +267,7 @@ const CH=[
   tempt:n=>`…${n}とか言われたら、そういう系の気分になってきたじゃん`,win:'…それ。なんで分かったの',lose:'もういい。部屋で適当に食べる'}];
 
 const USE_TIMER=false,TMAX=40;let tLeft=TMAX,playing=false,warned=false,shifts=0,oldMemo=[],lastT=0;
-let lastQK=null,runQ=0,lastProp=null,anyN=0,prefix='',rudeLoss=0,qPick=null,qPickAt=-1,qAsk=0,qn=0,streak=0,lock=false,confirmed=new Set();const TREAT=['焼肉','お寿司','ステーキ','ピザ','海鮮丼','天ぷら'];
+let lastQK=null,runQ=0,lastProp=null,anyN=0,prefix='',rudeLoss=0,choices=[],qPick=null,qPickAt=-1,qAsk=0,qn=0,streak=0,lock=false,confirmed=new Set();const TREAT=['焼肉','お寿司','ステーキ','ピザ','海鮮丼','天ぷら'];
 let C,target,mood,know,asked,tried,tab='d',filter=true,used=0,bestKey='nandemo-best';
 const $=id=>document.getElementById(id);
 const pickR=a=>a[Math.floor(Math.random()*a.length)];
@@ -343,7 +343,7 @@ function render(){
   if(!qPick||qPickAt!==qn){qPickAt=qn;const left=QS.map((q,i)=>i).filter(i=>!asked.has(QS[i][0]+':'+QS[i][1]));for(let j=left.length-1;j>0;j--){const r=Math.floor(Math.random()*(j+1));[left[j],left[r]]=[left[r],left[j]];}qPick=left.slice(0,5);}
   $('qs').innerHTML=qPick.map(i=>{const [k,v,t]=QS[i];return `<button class="q" data-q="${i}" ${asked.has(k+':'+v)?'disabled':''}>${t}</button>`;}).join('')||'<span class="empty">聞ける質問はもうありません</span>';
   let n=0;
-  $('dishes').innerHTML=DISHES.map(d=>{const ok=fits(d);if(ok&&!tried.has(d.i))n++;return `<button class="dish ${filter&&!ok?'out':''}" data-d="${d.i}" ${tried.has(d.i)?'disabled':''}><b>${d.n}</b>${d.treat?'<span class="gt">ごちそう</span>':''}<span class="tags">${tagsOf(d)}</span></button>`;}).join('');
+  $('dishes').innerHTML=choices.map(i=>DISHES[i]).map(d=>{const ok=fits(d);if(ok&&!tried.has(d.i))n++;return `<button class="dish ${filter&&!ok?'out':''}" data-d="${d.i}" ${tried.has(d.i)?'disabled':''}><b>${d.n}</b>${d.treat?'<span class="gt">ごちそう</span>':''}<span class="tags">${tagsOf(d)}</span></button>`;}).join('');
   $('cnt').textContent=`候補 あと${n}品`;
   $('tabQ').setAttribute('aria-selected',tab==='q');$('tabD').setAttribute('aria-selected',tab==='d');
   $('panelQ').hidden=tab!=='q';$('panelD').hidden=tab!=='d';
@@ -354,13 +354,20 @@ function drawTimer(){
   $('timer').classList.toggle('warn',tLeft<=10);
 }
 function memoTexts(){const a=[];KEYS.forEach(k=>{const o=know[k];if(o.is!==null)a.push(lab(k,o.is));else o.not.forEach(v=>a.push(lab(k,v)+'×'));});return a;}
+function dealChoices(){
+  const same=d=>KEYS.every(k=>d[k]===target[k]);
+  const pool=DISHES.filter(d=>d.i!==target.i&&!same(d)).map(d=>d.i);
+  for(let j=pool.length-1;j>0;j--){const r=Math.floor(Math.random()*(j+1));[pool[j],pool[r]]=[pool[r],pool[j]];}
+  choices=[target.i,...pool.slice(0,7)];
+  for(let j=choices.length-1;j>0;j--){const r=Math.floor(Math.random()*(j+1));[choices[j],choices[r]]=[choices[r],choices[j]];}
+}
 function shiftMood(base,line){sfxNext='shift';
   const share=d=>KEYS.filter(k=>d[k]===base[k]).length;
   const ok=d=>d.i!==target.i&&d.i!==base.i;
   let cand=DISHES.filter(d=>ok(d)&&share(d)>=3);
   if(!cand.length)cand=DISHES.filter(d=>ok(d)&&share(d)>=2);
   if(!cand.length)cand=DISHES.filter(ok);
-  oldMemo=memoTexts();target=pickR(cand);
+  oldMemo=memoTexts();target=pickR(cand);dealChoices();
   know={};KEYS.forEach(k=>know[k]={is:null,not:new Set()});asked=new Set();tried=new Set();confirmed=new Set();
   shifts++;streak=0;render();say(line,'meh');
 }
@@ -375,7 +382,7 @@ function tick(now){
   requestAnimationFrame(tick);
 }
 function newGame(c){
-  C=c;target=pickR(DISHES);mood=C.max;asked=new Set();tried=new Set();used=0;
+  C=c;target=pickR(DISHES);dealChoices();mood=C.max;asked=new Set();tried=new Set();used=0;
   tLeft=TMAX;warned=false;shifts=0;qn=0;qAsk=0;rudeLoss=0;prefix='';lastQK=null;runQ=0;lastProp=null;anyN=0;streak=0;lock=false;confirmed=new Set();oldMemo=[];playing=true;$('you').textContent='';
   know={};KEYS.forEach(k=>know[k]={is:null,not:new Set()});
   tab='d';qPick=null;$('start').hidden=true;sfxNext='start';$('end').hidden=true;render();say(pickR(C.open),'happy');
@@ -399,7 +406,9 @@ function askText(raw){
     if(norm.replace(/[？?！!。、…〜ーよねさてっ]/g,'').length<2){render();say(reacts.join('\n'),pen?'angry':'happy');return;}
     prefix=reacts.join('\n');render();
   }
-  const ds=DISHES.filter(d=>norm.includes(d.n.replace(/^お/,'')));
+  const named=DISHES.filter(d=>norm.includes(d.n.replace(/^お/,'')));
+  const ds=named.filter(d=>choices.includes(d.i));
+  if(named.length&&!ds.length){$('you').textContent='あなた：'+t;say('え、それは候補に入ってないよ？');return;}
   if(ds.length>=2){compareDish(ds[0],ds[1],t);return;}
   if(ds.length){$('you').textContent='あなた：'+t;propose(ds[0].i);return;}
   const eth=ETH.find(([re])=>re.test(norm));
@@ -547,7 +556,7 @@ $('again').addEventListener('click',()=>newGame(C));
 $('change').addEventListener('click',()=>{$('end').hidden=true;$('start').hidden=false;});
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(lastResult);$('copy').textContent='コピーしました';}catch(e){$('copy').textContent='コピーできませんでした';}setTimeout(()=>$('copy').textContent='結果をコピー',1500);});
 
-C=CH[0];mood=C.max;asked=new Set();tried=new Set();know={};KEYS.forEach(k=>know[k]={is:null,not:new Set()});target=DISHES[0];
+C=CH[0];mood=C.max;asked=new Set();tried=new Set();know={};KEYS.forEach(k=>know[k]={is:null,not:new Set()});target=DISHES[0];dealChoices();
 render();say(C.open[0],'happy');
 requestAnimationFrame(tick);
 }
