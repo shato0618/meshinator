@@ -142,7 +142,7 @@ h1{font-size:clamp(22px,5vw,30px);line-height:1.05;margin:0;font-weight:900;text
   </details>
 
   <div class="tabs" role="tablist">
-    <button class="tab" id="tabQ" role="tab" aria-selected="true">探りを入れる <small id="qcost">3回ごとに −1</small></button>
+    <button class="tab" id="tabQ" role="tab" aria-selected="true">探りを入れる <small id="qcost">4回ごとに −1</small></button>
     <button class="tab" id="tabD" role="tab" aria-selected="false">料理を提案 <small>外すと −2</small></button>
   </div>
 
@@ -171,7 +171,7 @@ h1{font-size:clamp(22px,5vw,30px);line-height:1.05;margin:0;font-weight:900;text
     <h2>今日の晩ごはん、<br>何がいい？</h2>
     <p>「なんでもいい」と言う相手が、本当は何を食べたいのか当ててください。</p>
     <ol>
-      <li>「さっぱりしたものがいい？」のように自由に打って探りを入れると、遠回しに答えてくれます（3回聞くごとに機嫌 −1）</li>
+      <li>「さっぱりしたものがいい？」のように自由に打って探りを入れると、遠回しに答えてくれます（4回聞くごとに機嫌 −1）</li>
       <li>料理を提案して外れると、何が違うのかぼやいてくれます（機嫌 −2）</li>
       <li>料理を続けて外すと（男子高校生は4回、ほかは3回）、相手の気分が変わって食べたいものが入れ替わります</li>
       <li>「ごちそう」の料理を出すと、相手がつられて似た系統の気分に変わることがあります</li>
@@ -307,7 +307,7 @@ function fits(d){return KEYS.every(k=>{const o=know[k];if(o.is!==null&&d[k]!==o.
 const SHORT={h1:'こってり',h0:'あっさり',hot1:'温かい',hot0:'冷たい',sp1:'辛い',sp0:'辛くない'};
 const tagsOf=d=>[L[d.g],L[d.t],L[d.m],SHORT['h'+d.h],SHORT['hot'+d.hot],SHORT['sp'+d.sp]].map(t=>`<i>${t}</i>`).join('');
 function render(){
-  {const r=3-qAsk%3;$('qcost').textContent=r===1?'次で機嫌 −1':`あと${r}回で −1`;}
+  {const r=4-qAsk%4;$('qcost').textContent=r===1?'次で機嫌 −1':`あと${r}回で −1`;}
   $('hearts').innerHTML=Array.from({length:C.max},(_,i)=>heart(i<mood)).join('');
   $('hearts').setAttribute('aria-label',`相手の機嫌 ${mood}/${C.max}`);
   $('who').textContent=C.name;
@@ -356,7 +356,7 @@ function newGame(c){
   know={};KEYS.forEach(k=>know[k]={is:null,not:new Set()});
   tab='q';$('start').hidden=true;$('end').hidden=true;render();say(pickR(C.open),'happy');
 }
-function askCost(){qAsk++;if(qAsk%3===0)return hurt(1);used++;return false;}
+function askCost(){qAsk++;if(qAsk%4===0)return hurt(1);used++;return false;}
 function hurt(n){mood=Math.max(0,mood-n);used++;if(mood===0){playing=false;render();setTimeout(()=>finish(false),700);return true;}return false;}
 
 function ask(i){const [k,v,t]=QS[i];askKV(k,v,t);}
