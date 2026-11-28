@@ -484,7 +484,7 @@ function propose(i){
 }
 function grade(win){
   const sat=win?Math.round(mood/C.max*100):0;
-  const qs=Math.max(0,Math.min(100,100-(qn-3)*10));
+  const qs=Math.max(0,Math.min(100,100-(qn-4)*10));
   const total=win?Math.round(sat*.6+qs*.4):0;
   const rank=!win?'コンビニ行き':total>=90?'以心伝心':total>=75?'よき理解者':total>=55?'なかなかの理解者':'ギリギリセーフ';
   return {sat,qs,total,rank};
