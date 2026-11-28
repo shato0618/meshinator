@@ -142,7 +142,7 @@ h1{font-size:clamp(22px,5vw,30px);line-height:1.05;margin:0;font-weight:900;text
   </details>
 
   <div class="tabs" role="tablist">
-    <button class="tab" id="tabQ" role="tab" aria-selected="true">探りを入れる <small>機嫌 −1</small></button>
+    <button class="tab" id="tabQ" role="tab" aria-selected="true">探りを入れる <small id="qcost">3回ごとに −1</small></button>
     <button class="tab" id="tabD" role="tab" aria-selected="false">料理を提案 <small>外すと −2</small></button>
   </div>
 
@@ -171,7 +171,7 @@ h1{font-size:clamp(22px,5vw,30px);line-height:1.05;margin:0;font-weight:900;text
     <h2>今日の晩ごはん、<br>何がいい？</h2>
     <p>「なんでもいい」と言う相手が、本当は何を食べたいのか当ててください。</p>
     <ol>
-      <li>「さっぱりしたものがいい？」のように自由に打って探りを入れると、遠回しに答えてくれます（機嫌 −1）</li>
+      <li>「さっぱりしたものがいい？」のように自由に打って探りを入れると、遠回しに答えてくれます（3回聞くごとに機嫌 −1）</li>
       <li>料理を提案して外れると、何が違うのかぼやいてくれます（機嫌 −2）</li>
       <li>料理を続けて外すと（男子高校生は4回、ほかは3回）、相手の気分が変わって食べたいものが入れ替わります</li>
       <li>「ごちそう」の料理を出すと、相手がつられて似た系統の気分に変わることがあります</li>
@@ -264,7 +264,7 @@ const CH=[
   tempt:n=>`…${n}とか言われたら、そういう系の気分になってきたじゃん`,win:'…それ。なんで分かったの',lose:'もういい。部屋で適当に食べる'}];
 
 const USE_TIMER=false,TMAX=40;let tLeft=TMAX,playing=false,warned=false,shifts=0,oldMemo=[],lastT=0;
-let lastQK=null,runQ=0,lastProp=null,anyN=0,prefix='',rudeLoss=0,qn=0,streak=0,lock=false,confirmed=new Set();const TREAT=['焼肉','お寿司','ステーキ','ピザ','海鮮丼','天ぷら'];
+let lastQK=null,runQ=0,lastProp=null,anyN=0,prefix='',rudeLoss=0,qAsk=0,qn=0,streak=0,lock=false,confirmed=new Set();const TREAT=['焼肉','お寿司','ステーキ','ピザ','海鮮丼','天ぷら'];
 let C,target,mood,know,asked,tried,tab='q',filter=true,used=0,bestKey='nandemo-best';
 const $=id=>document.getElementById(id);
 const pickR=a=>a[Math.floor(Math.random()*a.length)];
@@ -307,6 +307,7 @@ function fits(d){return KEYS.every(k=>{const o=know[k];if(o.is!==null&&d[k]!==o.
 const SHORT={h1:'こってり',h0:'あっさり',hot1:'温かい',hot0:'冷たい',sp1:'辛い',sp0:'辛くない'};
 const tagsOf=d=>[L[d.g],L[d.t],L[d.m],SHORT['h'+d.h],SHORT['hot'+d.hot],SHORT['sp'+d.sp]].map(t=>`<i>${t}</i>`).join('');
 function render(){
+  {const r=3-qAsk%3;$('qcost').textContent=r===1?'次で機嫌 −1':`あと${r}回で −1`;}
   $('hearts').innerHTML=Array.from({length:C.max},(_,i)=>heart(i<mood)).join('');
   $('hearts').setAttribute('aria-label',`相手の機嫌 ${mood}/${C.max}`);
   $('who').textContent=C.name;
@@ -351,10 +352,11 @@ function tick(now){
 }
 function newGame(c){
   C=c;target=pickR(DISHES);mood=C.max;asked=new Set();tried=new Set();used=0;
-  tLeft=TMAX;warned=false;shifts=0;qn=0;rudeLoss=0;prefix='';lastQK=null;runQ=0;lastProp=null;anyN=0;streak=0;lock=false;confirmed=new Set();oldMemo=[];playing=true;$('you').textContent='';
+  tLeft=TMAX;warned=false;shifts=0;qn=0;qAsk=0;rudeLoss=0;prefix='';lastQK=null;runQ=0;lastProp=null;anyN=0;streak=0;lock=false;confirmed=new Set();oldMemo=[];playing=true;$('you').textContent='';
   know={};KEYS.forEach(k=>know[k]={is:null,not:new Set()});
   tab='q';$('start').hidden=true;$('end').hidden=true;render();say(pickR(C.open),'happy');
 }
+function askCost(){qAsk++;if(qAsk%3===0)return hurt(1);used++;return false;}
 function hurt(n){mood=Math.max(0,mood-n);used++;if(mood===0){playing=false;render();setTimeout(()=>finish(false),700);return true;}return false;}
 
 function ask(i){const [k,v,t]=QS[i];askKV(k,v,t);}
@@ -406,7 +408,7 @@ function compareAsk(k,vals,text){
   else{vals.forEach(v=>fact(k,v,false));line=C.neither(vals.map(v=>lab(k,v)).join('も'));}
   vals.forEach(v=>asked.add(k+':'+v));
   if(known&&!confirmed.has(k)){confirmed.add(k);render();say(line+'\n（確認なのでセーフ）',match!==undefined?'happy':undefined);return;}
-  const dead=hurt(1);render();
+  const dead=askCost();render();
   say(dead?C.lose:line,dead?'angry':match!==undefined?'happy':undefined);
 }
 function compareDish(a,b,text){
@@ -419,7 +421,7 @@ function compareDish(a,b,text){
   const sa=share(a),sb=share(b);
   const line=sa===sb?C.neither(a.n+'も'+b.n):C.closer((sa>sb?a:b).n)+'。でも、それそのものじゃないかも';
   tried.add(a.i);tried.add(b.i);
-  const dead=hurt(1);render();
+  const dead=askCost();render();
   say(dead?C.lose:line,dead?'angry':undefined);
 }
 function softAsk(kind){
@@ -440,7 +442,7 @@ function softAsk(kind){
     if(kind==='any'&&Math.random()<C.dodge)line=pickR(C.dodgeL||DODGE);
     else{const k=pickR(pool),v=target[k];fact(k,v,true);line=C.soft(STEM[BOOL.includes(k)?k+v:v]);good=true;}
   }
-  qn++;const dead=hurt(1);render();
+  qn++;const dead=askCost();render();
   say(dead?C.lose:(mood<=3&&Math.random()<.35?C.tired+'\n':'')+line,dead?'angry':good?'happy':undefined);
   if(!dead)waver();
 }
@@ -458,7 +460,7 @@ function askKV(k,v,text){
   const known=know[k].is!==null||know[k].not.has(v);
   if(known&&!confirmed.has(k)){confirmed.add(k);fact(k,v,truth);render();say((truth?C.yes(lab(k,v)):C.no(lab(k,v)))+'\n（確認なのでセーフ）',truth?'happy':undefined);return;}
   fact(k,v,truth);
-  const l=lab(k,v);const dead=hurt(1);render();
+  const l=lab(k,v);const dead=askCost();render();
   say(dead?C.lose:(mood<=3&&Math.random()<.35?C.tired+'\n':'')+(truth?C.yes(l):C.no(l)),dead?'angry':truth?'happy':undefined);
   if(!dead)waver();
 }
