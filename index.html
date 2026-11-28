@@ -111,7 +111,7 @@ h1{font-size:clamp(22px,5vw,30px);line-height:1.05;margin:0;font-weight:900;text
 .stats b{font-size:18px;white-space:nowrap}
 .stats div:last-child{background:var(--ink);color:var(--panel)}
 .best{font-size:14px;color:var(--sub)}
-@media(max-width:600px){.stage{padding:14px;gap:12px;border-radius:22px}.bubble{min-height:72px}.dishes{grid-template-columns:repeat(2,minmax(0,1fr))}.qs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.tab small{display:block;line-height:1.2}.tab{padding:6px 4px}.stage{padding:14px;gap:12px;border-radius:22px}.bubble{min-height:72px}.dishes{grid-template-columns:repeat(2,minmax(0,1fr))}.qs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -145,8 +145,8 @@ h1{font-size:clamp(22px,5vw,30px);line-height:1.05;margin:0;font-weight:900;text
   </details>
 
   <div class="tabs" role="tablist">
-    <button class="tab" id="tabQ" role="tab" aria-selected="true">探りを入れる <small id="qcost">4回ごとに −1</small></button>
-    <button class="tab" id="tabD" role="tab" aria-selected="false">料理を提案 <small>外すと −2</small></button>
+    <button class="tab" id="tabD" role="tab" aria-selected="true">料理を提案 <small>外すと −2</small></button>
+    <button class="tab" id="tabQ" role="tab" aria-selected="false">探りを入れる <small id="qcost">4回ごとに −1</small></button>
   </div>
 
   <section class="panel" id="panelQ">
@@ -155,7 +155,7 @@ h1{font-size:clamp(22px,5vw,30px);line-height:1.05;margin:0;font-weight:900;text
       <input id="askIn" maxlength="40" placeholder="例：さっぱりしたもの食べたい？" aria-label="相手への質問">
       <button type="submit">聞く</button>
     </form>
-    <p class="hint">和食・中華・麺・ご飯・肉・魚・こってり・あっさり・温かい・冷たい などの言葉に反応します。「お腹すいてる？」「昨日何食べた？」のようなふんわりした質問や、「肉と魚ならどっち？」のような比べる質問もOK。料理名を書くとそのまま提案になります。急かすと満足度が下がり、強い言葉は即ゲームオーバーなので注意。分かったことを一度だけはっきり聞き直すのはセーフ（機嫌が減りません）。迷ったら下から選んでもOK。</p>
+    <p class="hint">和食・中華・麺・ご飯・肉・魚・こってり・あっさり・温かい・冷たい などの言葉に反応します。「お腹すいてる？」「昨日何食べた？」のようなふんわりした質問や、「肉と魚ならどっち？」のような比べる質問もOK。料理名を書くとそのまま提案になります。急かすと満足度が下がり、強い言葉は即ゲームオーバーなので注意。分かったことを一度だけはっきり聞き直すのはセーフ（機嫌が減りません）。迷ったら下の質問（毎回ランダムで5つ）から選んでもOK。</p>
     <div class="qs" id="qs"></div>
   </section>
 
@@ -267,8 +267,8 @@ const CH=[
   tempt:n=>`…${n}とか言われたら、そういう系の気分になってきたじゃん`,win:'…それ。なんで分かったの',lose:'もういい。部屋で適当に食べる'}];
 
 const USE_TIMER=false,TMAX=40;let tLeft=TMAX,playing=false,warned=false,shifts=0,oldMemo=[],lastT=0;
-let lastQK=null,runQ=0,lastProp=null,anyN=0,prefix='',rudeLoss=0,qAsk=0,qn=0,streak=0,lock=false,confirmed=new Set();const TREAT=['焼肉','お寿司','ステーキ','ピザ','海鮮丼','天ぷら'];
-let C,target,mood,know,asked,tried,tab='q',filter=true,used=0,bestKey='nandemo-best';
+let lastQK=null,runQ=0,lastProp=null,anyN=0,prefix='',rudeLoss=0,qPick=null,qPickAt=-1,qAsk=0,qn=0,streak=0,lock=false,confirmed=new Set();const TREAT=['焼肉','お寿司','ステーキ','ピザ','海鮮丼','天ぷら'];
+let C,target,mood,know,asked,tried,tab='d',filter=true,used=0,bestKey='nandemo-best';
 const $=id=>document.getElementById(id);
 const pickR=a=>a[Math.floor(Math.random()*a.length)];
 
@@ -340,7 +340,8 @@ function render(){
   $('old').hidden=!oldMemo.length;
   $('old').innerHTML=oldMemo.length?'さっきまでの気分（もう当てになりません）：<div class="chips">'+oldMemo.map(t=>`<span class="chip o">${t}</span>`).join('')+'</div>':'';
   drawTimer();
-  $('qs').innerHTML=QS.map(([k,v,t],i)=>`<button class="q" data-q="${i}" ${asked.has(k+':'+v)?'disabled':''}>${t}</button>`).join('');
+  if(!qPick||qPickAt!==qn){qPickAt=qn;const left=QS.map((q,i)=>i).filter(i=>!asked.has(QS[i][0]+':'+QS[i][1]));for(let j=left.length-1;j>0;j--){const r=Math.floor(Math.random()*(j+1));[left[j],left[r]]=[left[r],left[j]];}qPick=left.slice(0,5);}
+  $('qs').innerHTML=qPick.map(i=>{const [k,v,t]=QS[i];return `<button class="q" data-q="${i}" ${asked.has(k+':'+v)?'disabled':''}>${t}</button>`;}).join('')||'<span class="empty">聞ける質問はもうありません</span>';
   let n=0;
   $('dishes').innerHTML=DISHES.map(d=>{const ok=fits(d);if(ok&&!tried.has(d.i))n++;return `<button class="dish ${filter&&!ok?'out':''}" data-d="${d.i}" ${tried.has(d.i)?'disabled':''}><b>${d.n}</b>${d.treat?'<span class="gt">ごちそう</span>':''}<span class="tags">${tagsOf(d)}</span></button>`;}).join('');
   $('cnt').textContent=`候補 あと${n}品`;
@@ -377,7 +378,7 @@ function newGame(c){
   C=c;target=pickR(DISHES);mood=C.max;asked=new Set();tried=new Set();used=0;
   tLeft=TMAX;warned=false;shifts=0;qn=0;qAsk=0;rudeLoss=0;prefix='';lastQK=null;runQ=0;lastProp=null;anyN=0;streak=0;lock=false;confirmed=new Set();oldMemo=[];playing=true;$('you').textContent='';
   know={};KEYS.forEach(k=>know[k]={is:null,not:new Set()});
-  tab='q';$('start').hidden=true;sfxNext='start';$('end').hidden=true;render();say(pickR(C.open),'happy');
+  tab='d';qPick=null;$('start').hidden=true;sfxNext='start';$('end').hidden=true;render();say(pickR(C.open),'happy');
 }
 function askCost(){qAsk++;if(qAsk%4===0)return hurt(1);used++;return false;}
 function hurt(n){mood=Math.max(0,mood-n);used++;setTimeout(()=>sfx('down'),260);if(mood===0){playing=false;render();setTimeout(()=>finish(false),700);return true;}return false;}
