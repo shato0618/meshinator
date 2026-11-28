@@ -22,6 +22,9 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .wrap{max-width:720px;margin:0 auto;padding:16px max(4vw,12px) 40px}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 h1{font-size:clamp(22px,5vw,30px);line-height:1.05;margin:0;font-weight:900;text-wrap:balance}
+.hdr-r{display:flex;align-items:center;gap:10px}
+.snd{width:44px;height:44px;border-radius:12px;background:var(--panel);display:grid;place-items:center;flex:none}
+.snd svg{width:22px;height:22px}
 .hearts{display:flex;gap:3px;flex-wrap:wrap}
 .hearts svg{width:20px;height:20px}
 .stage{margin-top:14px;background:var(--panel);border-radius:28px;padding:18px;display:grid;grid-template-columns:clamp(110px,28vw,170px) minmax(0,1fr);gap:16px;align-items:center;box-shadow:0 6px 0 light-dark(#e8b93a,#0f0c09)}
@@ -115,7 +118,7 @@ h1{font-size:clamp(22px,5vw,30px);line-height:1.05;margin:0;font-weight:900;text
 <div class="wrap">
   <header>
     <h1>メシネーター</h1>
-    <div class="hearts" id="hearts" aria-label="相手の機嫌"></div>
+    <div class="hdr-r"><div class="hearts" id="hearts" aria-label="相手の機嫌"></div><button class="snd" id="snd" aria-pressed="true" aria-label="効果音"></button></div>
   </header>
 
   <section class="stage">
@@ -299,7 +302,27 @@ function face(c,expr){
 }
 const heart=on=>`<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" fill="${on?'#e8453c':'none'}" stroke="#e8453c" stroke-width="2"/></svg>`;
 
-function say(t,expr){if(prefix){t=prefix+'\n'+t;prefix='';expr='angry';}const b=$('bubble');b.textContent=t;b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');$('face').innerHTML=face(C,expr||moodExpr());}
+let AC=null,muted=false,sfxNext=null;
+try{muted=localStorage.getItem('nandemo-mute')==='1';}catch(e){}
+function unlockAudio(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){AC=null;}}
+function tone(f,d,type,vol,at,f2){const t=AC.currentTime+(at||0);const o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||.15,t+.01);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.02);}
+function noise(d,vol,at){const t=AC.currentTime+(at||0);const b=AC.createBuffer(1,AC.sampleRate*d,AC.sampleRate),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=(Math.random()*2-1)*(1-i/c.length);const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=vol;s.connect(g).connect(AC.destination);s.start(t);}
+const SFX={
+ tap:()=>tone(620,.05,'square',.05),
+ start:()=>{tone(523,.1,'triangle',.15);tone(784,.14,'triangle',.15,.09);},
+ blip:()=>tone(520,.09,'sine',.14,0,720),
+ yes:()=>{tone(660,.09,'triangle',.16);tone(990,.14,'triangle',.16,.08);},
+ no:()=>tone(330,.2,'triangle',.16,0,220),
+ wrong:()=>{tone(200,.16,'sawtooth',.09);tone(150,.24,'sawtooth',.09,.14);},
+ down:()=>tone(260,.22,'sine',.18,0,120),
+ shift:()=>{tone(300,.18,'sine',.14,0,620);tone(620,.22,'sine',.12,.16,280);},
+ win:()=>{[523,659,784,1047].forEach((f,i)=>tone(f,.14,'triangle',.16,i*.1));tone(1047,.4,'triangle',.14,.42);tone(1319,.4,'sine',.08,.42);},
+ lose:()=>{[392,349,311,262].forEach((f,i)=>tone(f,.22,'triangle',.15,i*.2));},
+ ko:()=>{noise(.35,.25);tone(110,.5,'sawtooth',.12,0,55);}};
+function sfx(n){if(muted||!AC||!SFX[n])return;try{if(AC.state==='suspended')AC.resume();SFX[n]();}catch(e){}}
+function drawSnd(){$('snd').innerHTML=muted?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19.5 5.5a9 9 0 0 1 0 13"/></svg>';$('snd').setAttribute('aria-pressed',String(!muted));$('snd').setAttribute('aria-label',muted?'効果音オフ':'効果音オン');}
+function say(t,expr){const ex0=expr;if(prefix){t=prefix+'\n'+t;prefix='';expr='angry';}
+  {const n=sfxNext||(expr==='win'?'win':expr==='happy'?'yes':expr==='angry'?'no':'blip');sfxNext=null;sfx(n);}const b=$('bubble');b.textContent=t;b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');$('face').innerHTML=face(C,expr||moodExpr());}
 function moodExpr(){const r=mood/C.max;return C.id==='imo'?(r>=.85?'meh':'angry'):r>=.7?'happy':r>=.4?'meh':'angry';}
 function fact(k,v,truth){const o=know[k];if(BOOL.includes(k)){o.is=truth?v:1-v;}else if(truth)o.is=v;else o.not.add(v);}
 function fits(d){return KEYS.every(k=>{const o=know[k];if(o.is!==null&&d[k]!==o.is)return false;return !o.not.has(d[k]);});}
@@ -330,7 +353,7 @@ function drawTimer(){
   $('timer').classList.toggle('warn',tLeft<=10);
 }
 function memoTexts(){const a=[];KEYS.forEach(k=>{const o=know[k];if(o.is!==null)a.push(lab(k,o.is));else o.not.forEach(v=>a.push(lab(k,v)+'×'));});return a;}
-function shiftMood(base,line){
+function shiftMood(base,line){sfxNext='shift';
   const share=d=>KEYS.filter(k=>d[k]===base[k]).length;
   const ok=d=>d.i!==target.i&&d.i!==base.i;
   let cand=DISHES.filter(d=>ok(d)&&share(d)>=3);
@@ -354,16 +377,16 @@ function newGame(c){
   C=c;target=pickR(DISHES);mood=C.max;asked=new Set();tried=new Set();used=0;
   tLeft=TMAX;warned=false;shifts=0;qn=0;qAsk=0;rudeLoss=0;prefix='';lastQK=null;runQ=0;lastProp=null;anyN=0;streak=0;lock=false;confirmed=new Set();oldMemo=[];playing=true;$('you').textContent='';
   know={};KEYS.forEach(k=>know[k]={is:null,not:new Set()});
-  tab='q';$('start').hidden=true;$('end').hidden=true;render();say(pickR(C.open),'happy');
+  tab='q';$('start').hidden=true;sfxNext='start';$('end').hidden=true;render();say(pickR(C.open),'happy');
 }
 function askCost(){qAsk++;if(qAsk%4===0)return hurt(1);used++;return false;}
-function hurt(n){mood=Math.max(0,mood-n);used++;if(mood===0){playing=false;render();setTimeout(()=>finish(false),700);return true;}return false;}
+function hurt(n){mood=Math.max(0,mood-n);used++;setTimeout(()=>sfx('down'),260);if(mood===0){playing=false;render();setTimeout(()=>finish(false),700);return true;}return false;}
 
 function ask(i){const [k,v,t]=QS[i];askKV(k,v,t);}
 function askText(raw){
   const t=raw.trim();if(!t||lock||mood<=0||!playing)return;
   let norm=t.replace(/\s/g,'');
-  if(STRONG.test(norm)){$('you').textContent='あなた：'+t;playing=false;mood=0;prefix='';render();say(C.ko,'angry');setTimeout(()=>finish(false,true),900);return;}
+  if(STRONG.test(norm)){sfxNext='none';$('you').textContent='あなた：'+t;playing=false;mood=0;prefix='';render();say(C.ko,'angry');setTimeout(()=>finish(false,true),900);return;}
   let pen=0;const reacts=[];
   for(const [kind,re] of RUDE){if(norm.match(re)){pen=Math.max(pen,C.sens[kind]);if(!reacts.length||C.sens[kind]>0)reacts.push(C.rude[kind]);norm=norm.replace(re,'');}}
   if(reacts.length>1)reacts.splice(0,reacts.length-1);
@@ -490,7 +513,7 @@ function grade(win){
   return {sat,qs,total,rank};
 }
 let lastResult='';
-function finish(win,ko){
+function finish(win,ko){if(!win)sfx(ko?'ko':'lose');
   const g=grade(win);let best=0;
   try{best=+(localStorage.getItem(bestKey+'pt-'+C.id)||0);if(g.total>best)localStorage.setItem(bestKey+'pt-'+C.id,g.total);}catch(e){}
   $('endTitle').textContent=win?`正解は「${target.n}」！`:`正解は「${target.n}」でした`;
@@ -513,8 +536,11 @@ $('rand').addEventListener('click',()=>newGame(pickR(CH)));
 $('askf').addEventListener('submit',e=>{e.preventDefault();askText($('askIn').value);$('askIn').value='';});
 $('qs').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b)ask(+b.dataset.q);});
 $('dishes').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b)propose(+b.dataset.d);});
-$('tabQ').addEventListener('click',()=>{tab='q';render();});
-$('tabD').addEventListener('click',()=>{tab='d';render();});
+$('tabQ').addEventListener('click',()=>{tab='q';sfx('tap');render();});
+$('tabD').addEventListener('click',()=>{tab='d';sfx('tap');render();});
+document.addEventListener('pointerdown',unlockAudio,{capture:true});document.addEventListener('keydown',unlockAudio,{capture:true});
+$('snd').addEventListener('click',()=>{unlockAudio();muted=!muted;try{localStorage.setItem('nandemo-mute',muted?'1':'0');}catch(e){}drawSnd();sfx('tap');});
+drawSnd();
 $('filter').addEventListener('change',e=>{filter=e.target.checked;render();});
 $('again').addEventListener('click',()=>newGame(C));
 $('change').addEventListener('click',()=>{$('end').hidden=true;$('start').hidden=false;});
