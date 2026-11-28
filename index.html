@@ -100,6 +100,7 @@ h1{font-size:clamp(22px,5vw,30px);line-height:1.05;margin:0;font-weight:900;text
 .pick button{border:2px solid var(--line);border-radius:16px;padding:6px 12px;display:flex;align-items:center;gap:12px;text-align:start}
 .pick button span{display:flex;flex-direction:column}
 .pick button b{font-size:17px}
+.pick button .prof{color:var(--ink);margin-top:2px}
 .pick button small{font-size:13px;color:var(--sub)}
 .pick button svg{width:64px;flex:none;display:block}
 .pick button:hover{border-color:var(--red)}
@@ -241,7 +242,7 @@ const RUDE=[
 const STRONG=/死ね|しね(?!ぇ)|殺す|ころす|クソ|くそ|ふざけんな|黙れ|だまれ|うるせ|うるさい|消えろ|きえろ|バカ|馬鹿|ばか(?!り)|アホ|あほ|ボケ|カス|ブス|キモい|きもい|キモ(?!チ)|うざい|ウザい/;
 const confused=['え、どういうこと？','うーん…それって何系の話？','よく分かんないけど…なんでもいいよ'];
 const CH=[
- {id:'dk',name:'男子高校生',lv:'かんたん',max:6,dodge:.1,streakN:4,tempt:.7,wv:0,hair:'#1d1a1a',skin:'#f3c9a5',cloth:'#1e2a4a',
+ {id:'dk',name:'男子高校生',lv:'かんたん',like:d=>d.h===1,prof:'食べ盛り。食べたいのはいつも「こってり」',max:6,dodge:.1,streakN:4,tempt:.7,wv:0,hair:'#1d1a1a',skin:'#f3c9a5',cloth:'#1e2a4a',
   open:['腹減った〜。なんでもいい！','なんでも食えるよ俺','任せる！量あればなんでもいい'],
   yes:l=>`${l}？いいじゃん、アリ！`,no:l=>`${l}はちょっと違うな〜`,
   near:'うわ、惜しい！それに近い',mid:'うーん、ちょい違うかも',far:'それは今日じゃねーな',
@@ -249,7 +250,7 @@ const CH=[
   past:(n,l)=>`${n}は昨日部活帰りに食ったから、${l}はいいや`,sweet:'甘いのは後でコンビニで買うわ',
   dodgeL:['なんでもいいって！腹に入ればいい','んー、考えるのめんどい'],sens:{harsh:2,rush:0,press:1},bore:1,other:{q:'えー、さっきからそればっか。ほかに聞くことねーの？',same:'またそういう系？まだほかにないの？',any:'それ俺に聞く？ほかになんかないの？'},ko:'…は？もういい、帰るわ',rude:{harsh:'…は？なんだよその言い方',rush:'それな！早く食いてー',press:'決めろって言われてもなー'},tired:'早く決めよーぜ、腹減って死ぬ',lost:'あれ、俺なに食いたかったんだっけ',shift:'外れすぎて、別のもん食いたくなってきたわ',
   tempt:n=>`${n}って聞いたら、そっち系もアリになってきた`,win:'それそれ！まさにそれ食いたかった！',lose:'もういいや、コンビニで唐揚げ買ってくる'},
- {id:'kid',name:'優柔不断な子供',lv:'ふつう',max:5,dodge:.35,streakN:3,tempt:.5,wv:.1,hair:'#5a3a26',skin:'#ffdcc4',cloth:'#4bb3e6',
+ {id:'kid',name:'優柔不断な子供',lv:'ふつう',like:d=>d.sp===0&&d.m!=='fish',prof:'辛いものとお魚は苦手',max:5,dodge:.35,streakN:3,tempt:.5,wv:.1,hair:'#5a3a26',skin:'#ffdcc4',cloth:'#4bb3e6',
   open:['えっとね…なんでもいい！','うーん、わかんない…','そっちがきめて〜'],
   yes:l=>`${l}…すき！…たぶん`,no:l=>`${l}は…やだ…かも`,
   near:'あっ、それちかい！…でもちがう',mid:'うーん、ちがうかも…',far:'それやだ〜',
@@ -257,7 +258,7 @@ const CH=[
   past:(n,l)=>`${n}はきのうたべたから、${l}はいや〜`,sweet:'あまいのがいい！…でもごはんのあとね',
   dodgeL:['わかんない…','うーん…うーん…'],sens:{harsh:2,rush:1,press:2},bore:1,other:{q:'それもうきいた〜。ほかのないの？',same:'それとおなじようなのばっかり…ほかのないの？',any:'わかんないってば〜。ほかのききかたして〜'},ko:'（泣き出してしまった）',rude:{harsh:'…（泣きそう）',rush:'まって…いまかんがえてる…',press:'えっ…わかんないもん…'},tired:'もうわかんない〜',lost:'うーん、なにがいいかわかんなくなっちゃった',shift:'やっぱり、べつのがいいかも…',waver:'…あ、やっぱりちがうのがいいかも',
   tempt:n=>`${n}！…あ、でもそういうのもいいかも…`,win:'それ！それたべたかったの！',lose:'もうおかしでいい〜'},
- {id:'imo',name:'機嫌の悪い妹',lv:'むずかしい',max:4,dodge:.5,streakN:3,tempt:.3,wv:0,hair:'#3b2430',skin:'#f8d5bd',cloth:'#8a5cc2',
+ {id:'imo',name:'機嫌の悪い妹',lv:'むずかしい',like:d=>d.h===0,prof:'ダイエット中。食べたいのはいつも「あっさり」',max:4,dodge:.5,streakN:3,tempt:.3,wv:0,hair:'#3b2430',skin:'#f8d5bd',cloth:'#8a5cc2',
   open:['…別に。なんでもいい','は？なんでもいいって言ってんじゃん','そっちで決めてよ'],
   yes:l=>`…${l}。まぁ、いいんじゃない`,no:l=>`${l}？ないわ`,
   near:'…惜しいけど違う',mid:'ちがう。わかってないね',far:'はぁ？ありえないんだけど',
@@ -363,7 +364,7 @@ function dealChoices(){
 }
 function shiftMood(base,line){sfxNext='shift';
   const share=d=>KEYS.filter(k=>d[k]===base[k]).length;
-  const ok=d=>d.i!==target.i&&d.i!==base.i;
+  const ok=d=>d.i!==target.i&&d.i!==base.i&&C.like(d);
   let cand=DISHES.filter(d=>ok(d)&&share(d)>=3);
   if(!cand.length)cand=DISHES.filter(d=>ok(d)&&share(d)>=2);
   if(!cand.length)cand=DISHES.filter(ok);
@@ -382,7 +383,7 @@ function tick(now){
   requestAnimationFrame(tick);
 }
 function newGame(c){
-  C=c;target=pickR(DISHES);dealChoices();mood=C.max;asked=new Set();tried=new Set();used=0;
+  C=c;target=pickR(DISHES.filter(C.like));dealChoices();mood=C.max;asked=new Set();tried=new Set();used=0;
   tLeft=TMAX;warned=false;shifts=0;qn=0;qAsk=0;rudeLoss=0;prefix='';lastQK=null;runQ=0;lastProp=null;anyN=0;streak=0;lock=false;confirmed=new Set();oldMemo=[];playing=true;$('you').textContent='';
   know={};KEYS.forEach(k=>know[k]={is:null,not:new Set()});
   tab='d';qPick=null;$('start').hidden=true;sfxNext='start';$('end').hidden=true;render();say(pickR(C.open),'happy');
@@ -540,7 +541,7 @@ try{if(localStorage.getItem('nandemo-elems')==='1')$('elemBox').open=true;}catch
 $('elemBox').addEventListener('toggle',()=>{try{localStorage.setItem('nandemo-elems',$('elemBox').open?'1':'0');}catch(e){}});
 $('treatInfo').innerHTML=`<b>ごちそう</b>：お寿司、海鮮丼、焼肉、ピザ、天ぷら、ステーキの6品。「ごちそう」と書いてあるカードは提案して外れると相手がつられてそのごちそうに似た系統の料理に気分が変わることがある。難易度によって変わる確率も変動する。(変更された結果そのごちそうが正解になることはありません)`;
 $('elems').innerHTML=[['料理の種類',['wa','yo','chu']],['料理の形',['men','rice','kona','other']],['メインの具',['meat','fish','none']],['ボリューム',['h1','h0']],['温度',['hot1','hot0']],['辛さ',['sp1','sp0']]].map(([a,vs])=>`<div><b>${a}</b><span>${vs.map(v=>L[v]).join('／')}</span></div>`).join('');
-$('pick').innerHTML=CH.map((c,i)=>`<button data-c="${i}">${face(c,c.id==='imo'?'meh':'happy')}<span><b>${c.name}</b><small>${c.lv}・機嫌 ${c.max}</small></span></button>`).join('');
+$('pick').innerHTML=CH.map((c,i)=>`<button data-c="${i}">${face(c,c.id==='imo'?'meh':'happy')}<span><b>${c.name}</b><small>${c.lv}・機嫌 ${c.max}</small><small class="prof">${c.prof}</small></span></button>`).join('');
 $('pick').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)newGame(CH[+b.dataset.c]);});
 $('rand').addEventListener('click',()=>newGame(pickR(CH)));
 $('askf').addEventListener('submit',e=>{e.preventDefault();askText($('askIn').value);$('askIn').value='';});
